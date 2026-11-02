@@ -1,6 +1,30 @@
 # Stads prototype 1
 
+## Running the app
 
+With Docker (no local Java needed):
+
+```
+docker build -t stads-prototype .
+docker run --rm -p 8080:8080 stads-prototype
+```
+
+Then open http://localhost:8080.
+
+Locally (Java 21): `./gradlew run` (or `gradlew.bat run` on Windows), run from the project root.
+
+## Project structure
+
+```
+client/                 Frontend, served as-is (not compiled)
+  index.html            Served on /
+  public/               Served as static files from the site root
+    css/style.css
+    js/api.js           All fetch calls to the backend
+    js/main.js          UI logic, uses api.js
+src/main/java/...       Spark server: static files + JSON endpoints under /api
+Dockerfile              Multi-stage build: JDK + Gradle wrapper builds app.jar -> JRE runs it
+```
 
 ## Getting started
 
