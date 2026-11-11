@@ -9,34 +9,34 @@ all other registrations (registrations owned by other users). This tab should be
 all registrations that are finished and awaiting proofreading. This tab should be called “Korrektur”
 
 Registrations are displayed in the following format:
-Title | Date of creation | ID | Owner | # of jobs | Locked-status
-This format is also used in the header above the registrations
+Title | Date of creation | ID | Owner | # of jobs | Locked-status.
+This format is also used in the header above the registrations.
 The registrations are displayed in a table-like format, as shown in the images
 
 When double-clicking a registration, a corresponding registration-job is opened, and the user is taken to the Registrerings-skema page.
 ## Grouping registrations
-Multiple registrations can be grouped together if they are related, this functionality is shown in Image 4. The registrations share a common title, and are numbered starting at 1. In this case, only the common title of the registrations is displayed, and users must click an arrow to the left of the title to expand the registrations. 
+Multiple registrations can be grouped together if they are related, this functionality is shown in Image 4. The registrations share a common title, and are numbered starting at 1. In this case, only the common title of the registrations is displayed, and users must click an arrow to the left of the title to expand the registrations.
 ## Filtering, sorting and searching
 ### Sorting
-When hovering the cursor over a field of the header, it should change to a more intense, but still opaque blue hue. 
+When hovering the cursor over a field of the header, it should change to a more intense, but still opaque blue hue.
 When clicking a field in the header, this field’s background becomes a solid blue hue (as seen in image 1), and all fields are sorted by the parameter in the field, for example:
 Sorting lexicographically when clicking title or ID
 Numerical sorting when clicking ID or # of jobs
 ### Filtering
 The user should be able to apply the following filters to the list of current jobs:
-Owner – user should be able to type in the initials of the specific owner(s) they are looking for jobs from
+Owner – user should be able to type in the initials of the specific owner(s) they are looking for jobs from.
 These filters are selected using a dropdown menu next to the search-bar
 ### Searching
-The user should be able to search through registrations and registration jobs using the search bar as shown in the images. 
+The user should be able to search through registrations and registration jobs using the search bar as shown in the images.
 This search looks at both titles of registrations/jobs, as well as text in fields within the jobs.
 Jobs containing the text that the user types should be displayed in the list of registrations.
-# User tab 
-According to image 1 in the top right corner there is a user button showing the id of the current user. If the mouse hover over this the color should change to a lighter blue to indicate that it is clickable. 
-When clicked the design should adhere to image 2 displaying the box showing the name of the user, the ID and two buttons. 
-Name: for now just a dummy data Name “Christian Jensen Kallensen” 
-ID: ID is always the first letter of each Name the user has. for example, for Christian Jensen Kallesen the ID would be CJK. 
-button 1 is the settings button but it should not have any functionality other than a hover over it should give it a darker hue (same as for the header) 
-button 2 is the log out button, should also not have any functionality other than a hover like button 1 and that the text should turn white as well when hover 
+# User tab
+According to image 1 in the top right corner there is a user button showing the id of the current user. If the mouse hover over this the color should change to a lighter blue to indicate that it is clickable.
+When clicked the design should adhere to image 2 displaying the box showing the name of the user, the ID and two buttons.
+Name: for now just a dummy data Name “Christian Jensen Kallensen”
+ID: ID is always the first letter of each Name the user has. for example, for Christian Jensen Kallesen the ID would be CJK.
+button 1 is the settings button but it should not have any functionality other than a hover over it should give it a darker hue (same as for the header)
+button 2 is the log out button, should also not have any functionality other than a hover like button 1 and that the text should turn white as well when hover
 
 
 # Registreringsskema-page

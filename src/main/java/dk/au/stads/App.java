@@ -15,9 +15,11 @@ public class App {
 
         get("/", (req, res) -> Files.readString(Path.of("client/index.html")));
 
-        get("/api/hello", (req, res) -> {
+        // Den aktuelle bruger. Dummy-data indtil der findes et login.
+        // Alle registreringer gemmes lokalt i browseren (localStorage).
+        get("/api/user", (req, res) -> {
             res.type("application/json");
-            return new JSONObject().put("message", "Hello from the server").toString();
+            return new JSONObject().put("name", "Christian Jensen Kallensen").toString();
         });
     }
 }
