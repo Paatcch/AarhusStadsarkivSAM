@@ -51,22 +51,48 @@ function topbar() {
     });
     document.addEventListener('keydown', e => e.key === 'Escape' && !menu.hidden && close());
 
+    // På smalle skærme samles menupunkterne bag en menuknap.
+    const nav = h(
+        'nav',
+        { class: 'topnav', id: 'topnav', 'aria-label': 'Hovedmenu' },
+        h('a', { href: '#/', class: 'topnav-link', onclick: () => closeNav() }, 'Aktuelle jobs'),
+        // Sider der ikke findes endnu – vises i menuen, men gør ingenting.
+        ['Registeringssedler', 'Meta data', 'Admin panel'].map(label =>
+            h('a', { href: '#', class: 'topnav-link', onclick: e => (e.preventDefault(), closeNav()) }, label),
+        ),
+    );
+    const navBtn = h('button', {
+        type: 'button',
+        class: 'topnav-toggle',
+        'aria-label': 'Menu',
+        'aria-controls': 'topnav',
+        'aria-expanded': 'false',
+        html: icons.menu,
+    });
+    let removeNavOutside = null;
+    function closeNav() {
+        nav.classList.remove('open');
+        navBtn.setAttribute('aria-expanded', 'false');
+        removeNavOutside?.();
+        removeNavOutside = null;
+    }
+    navBtn.addEventListener('click', () => {
+        if (nav.classList.contains('open')) return closeNav();
+        nav.classList.add('open');
+        navBtn.setAttribute('aria-expanded', 'true');
+        removeNavOutside = onOutsideClick([nav, navBtn], closeNav);
+    });
+    document.addEventListener('keydown', e => e.key === 'Escape' && nav.classList.contains('open') && closeNav());
+
     return h(
         'header',
         { class: 'topbar' },
-        h(
-            'nav',
-            { class: 'topnav' },
-            h('a', { href: '#/', class: 'topnav-link' }, 'Aktuelle jobs'),
-            // Sider der ikke findes endnu – vises i menuen, men gør ingenting.
-            ['Registeringssedler', 'Meta data', 'Admin panel'].map(label =>
-                h('a', { href: '#', class: 'topnav-link', onclick: e => e.preventDefault() }, label),
-            ),
-        ),
+        h('div', { class: 'topbar-left' }, navBtn, nav),
         h(
             'div',
             { class: 'topbar-right' },
-            h('div', { class: 'user-wrap' }, userBtn, menu),
+            h('div', { class: 'user-wrap' }, userBtn),
+            menu,
             h(
                 'div',
                 { class: 'window-controls', 'aria-hidden': 'true' },

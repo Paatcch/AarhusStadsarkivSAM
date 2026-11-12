@@ -3,8 +3,15 @@
 
 import { INDHOLDSTYPER, EMNER, OPHAVSRETSSTATUS } from './schema.js';
 
-const KEY = 'stads-prototype:registreringer:v1';
+// v2: jobs har nu en fil (billede eller tekst) til "Filvisning".
+const KEY = 'stads-prototype:registreringer:v2';
 let cache = null;
+
+try {
+    localStorage.removeItem('stads-prototype:registreringer:v1');
+} catch {
+    /* ignorer */
+}
 
 export function getRegistrations() {
     if (!cache) {
@@ -95,6 +102,47 @@ const ABSTRAKTER = [
     '',
 ];
 
+// Tekstfiler til dokument-jobs, så "Filvisning" kan vise et miniaturebillede af teksten.
+function docText(name, arkivskaber, year) {
+    const n = name.replace(/ \d+$/, '');
+    let body;
+    if (/protokol|referat|beretning/i.test(n)) {
+        body = [
+            `Mødet afholdtes den 14. marts ${year} i foreningens lokaler. Til stede var formanden og syv medlemmer af bestyrelsen.`,
+            '1. Protokollen fra sidste møde blev oplæst og godkendt uden bemærkninger.',
+            '2. Kassereren aflagde regnskab for det forløbne kvartal. Regnskabet blev godkendt.',
+            '3. Formanden orienterede om forhandlingerne med kommunen om nye lokaler.',
+            '4. Eventuelt. Intet.',
+            'Mødet hævet kl. 21.30.',
+        ];
+    } else if (/kassebog|regnskab|hovedbog/i.test(n)) {
+        body = [
+            'Indtægter',
+            'Kontingent fra medlemmer ......... 412,50 kr.',
+            'Tilskud fra kommunen ............. 150,00 kr.',
+            'Renter ............................... 6,25 kr.',
+            'Udgifter',
+            'Husleje ............................. 120,00 kr.',
+            'Tryksager og porto .................. 38,75 kr.',
+            `Beholdning pr. 31. december ${year} .... 410,00 kr.`,
+        ];
+    } else if (/vedtægt/i.test(n)) {
+        body = [
+            '§ 1. Foreningens navn er som ovenfor anført, og dens hjemsted er Aarhus.',
+            '§ 2. Foreningens formål er at varetage medlemmernes fælles interesser.',
+            '§ 3. Som medlem kan optages enhver, der tilslutter sig foreningens formål.',
+            '§ 4. Generalforsamlingen er foreningens højeste myndighed.',
+        ];
+    } else {
+        body = [
+            `Afskrift af ${n.toLocaleLowerCase('da')} fra ${arkivskaber}.`,
+            'Dokumentet er registreret i forbindelse med afleveringen til Aarhus Stadsarkiv og er under gennemgang.',
+            'Siderne er nummererede og i god stand. Enkelte sider har marginnoter med blyant.',
+        ];
+    }
+    return [n, arkivskaber, String(year), '', ...body].join('\n');
+}
+
 function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
     const pool = kind === 'foto' ? FOTO_NAVNE : DOK_NAVNE;
     const pick = arr => arr[Math.floor(rand() * arr.length)];
@@ -125,9 +173,67 @@ function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
                 tilgaengelighed: 'Under proces',
                 ophavsretsstatus: kind === 'foto' ? OPHAVSRETSSTATUS[4] : OPHAVSRETSSTATUS[6],
             },
+            // Fotos uden digitaliseret fil vises som en grå boks.
+            file: kind === 'foto' ? null : { type: 'text', name: `${name}.txt`, text: docText(name, arkivskaber, year) },
         });
     }
     return jobs;
+}
+
+// De tre billeder fra mappen job-images (kopieret til client/public/job-images).
+function imageJobs(created, owner) {
+    const common = {
+        indholdstype: INDHOLDSTYPER[0],
+        arkivskaber: 'Aarhus Stadsarkiv',
+        oprettelsesdato: created,
+        oprettetAf: owner,
+        opdateringsdato: created,
+        opdateretAf: owner,
+        kurator: 'Aarhus Stadsarkiv',
+        tilgaengelighed: 'Under proces',
+        ophavsretsstatus: OPHAVSRETSSTATUS[4],
+    };
+    const jobs = [
+        {
+            name: 'Aarhus Teaters skuespillere på fortorvscafé',
+            src: '/job-images/aarhus-teaters-skuespillere.jpg',
+            fields: {
+                overskrift: 'Aarhus Teaters skuespillere Alfred Cohn, Vilhelm Birch og Charles Scwanenflügel på fortorvscafé i Aarhus.',
+                emne: 'Kultur og fritid',
+                person: 'Alfred Cohn; Vilhelm Birch; Charles Scwanenflügel',
+                organisation: 'Aarhus Teater',
+                stedangivelse: 'Aarhus',
+            },
+        },
+        {
+            name: 'Siluet af distriktslæge Ernst Peter Weis',
+            src: '/job-images/siluet-distriktslaege-weis.jpg',
+            fields: {
+                overskrift: 'Siluet af distriktslæge Ernst Peter Weis',
+                emne: 'Dagligliv',
+                person: 'Ernst Peter Weis',
+            },
+        },
+        {
+            name: 'Skejby Kirkes døbefond 1965',
+            src: '/job-images/skejby-kirkes-doebefont-1965.jpg',
+            fields: {
+                overskrift: 'Skejby Kirkes døbefond 1965',
+                startdato: '1965',
+                slutdato: '1965',
+                emne: 'Bygninger og arkitektur',
+                organisation: 'Skejby Kirke',
+                stedangivelse: 'Skejby',
+                genstand: 'Døbefont',
+            },
+        },
+    ];
+    return jobs.map((j, i) => ({
+        id: i + 1,
+        name: j.name,
+        fields: { ...common, ...j.fields },
+        file: { type: 'image', name: j.src.split('/').pop(), src: j.src },
+    }));
 }
 
 function seed() {
@@ -155,7 +261,7 @@ function seed() {
         ['Stadsingeniørens Billedsamling', '2025-12-04', '91+00301', 'TNK', 40, true, 'korrektur', 'foto'],
         ['Rømerhus', '2026-01-07', '91+00315', 'JMB', 7, false, 'korrektur', 'foto'],
     ];
-    return rows.map(([title, created, id, owner, jobs, locked, status, kind, group], i) => {
+    const regs = rows.map(([title, created, id, owner, jobs, locked, status, kind, group], i) => {
         const arkivskaber = group || title;
         return {
             key: `r${i + 1}`,
@@ -169,4 +275,16 @@ function seed() {
             jobs: makeJobs(jobs, { arkivskaber, kind, created, owner }, rand),
         };
     });
+    regs.unshift({
+        key: 'billeder',
+        title: 'Billeder fra Aarhus Stadsarkiv',
+        created: '2026-06-11',
+        id: '91+00416',
+        owner: 'CJK',
+        locked: false,
+        status: 'aktiv',
+        group: null,
+        jobs: imageJobs('2026-06-11', 'CJK'),
+    });
+    return regs;
 }

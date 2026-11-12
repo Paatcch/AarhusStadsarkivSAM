@@ -4,12 +4,14 @@ import { h, norm, onOutsideClick, today, toast } from '../util.js';
 import { icons } from '../icons.js';
 import { getRegistration, saveRegistration } from '../store.js';
 import { SECTIONS } from '../schema.js';
+import { spellField, closeSpellMenu } from '../spell.js';
+import { combobox } from '../combo.js';
 
 const TOOLS = ['Navigation', 'Værktøj', 'Noter', 'Opret entitet'];
 const EXTRA_TOOLS = ['Historik', 'Filer', 'Hjælp'];
 
 // Huskes mellem besøg på siden.
-const ui = { headerCollapsed: false, tool: 'Navigation' };
+const ui = { headerCollapsed: false, tool: 'Navigation', toolsRatio: null };
 
 export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     const original = getRegistration(regKey);
@@ -30,6 +32,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     const firstId = reg.jobs.some(j => j.id === jobId) ? jobId : reg.jobs[0]?.id;
     const selected = new Set(firstId != null ? [firstId] : []);
+    let anchor = firstId ?? null; // udgangspunkt for Ctrl-klik (interval)
     const selectedJobs = () => reg.jobs.filter(j => selected.has(j.id));
 
     // ------------------------------------------------------------ Header (hvid bjælke)
@@ -89,13 +92,89 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         if (ui.headerCollapsed) {
             sticky.replaceChildren(collapseBtn, h('div', { class: 'sticky-name' }, name));
         } else {
-            // Preview vises altid (grå boks indtil der er rigtige filer), jf. image 5.
             sticky.replaceChildren(
                 h('div', { class: 'sticky-text' }, h('h1', { class: 'sticky-name' }, name), h('div', { class: 'sticky-id' }, idText), collapseBtn),
-                h('div', { class: 'image-preview', 'aria-label': 'Forhåndsvisning af fil' }, 'Filvisning'),
+                previewEl(jobs),
             );
         }
         updateStickyHeight();
+    }
+
+    // "Filvisning": miniature af jobbets fil (billede eller tekst). Klik forstørrer.
+    function previewEl(jobs) {
+        const job = jobs.length === 1 ? jobs[0] : null;
+        const file = job?.file;
+        if (!file) {
+            return h(
+                'div',
+                { class: 'image-preview', role: 'img', 'aria-label': 'Filvisning – ingen fil' },
+                h('span', {}, 'Filvisning'),
+                jobs.length > 1 ? h('span', { class: 'preview-note' }, `${jobs.length} jobs valgt`) : null,
+            );
+        }
+        const thumb =
+            file.type === 'image'
+                ? h('img', { src: file.src, alt: job.name, draggable: 'false' })
+                : h('div', { class: 'text-thumb', 'aria-hidden': 'true' }, h('div', { class: 'text-page' }, file.text));
+        return h(
+            'button',
+            {
+                type: 'button',
+                class: 'image-preview has-file' + (file.type === 'text' ? ' is-text' : ''),
+                title: 'Klik for at se filen forstørret',
+                'aria-label': `Vis ${file.type === 'image' ? 'billedet' : 'teksten'} forstørret: ${job.name}`,
+                onclick: () => openViewer(job),
+            },
+            thumb,
+            h('span', { class: 'preview-zoom', 'aria-hidden': 'true', html: icons.search }),
+        );
+    }
+
+    function openViewer(job) {
+        const file = job.file;
+        const prevFocus = document.activeElement;
+        const done = () => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey, true);
+            prevFocus?.focus?.();
+        };
+        const onKey = e => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                done();
+            }
+        };
+        let content;
+        if (file.type === 'image') {
+            const img = h('img', { class: 'viewer-img', src: file.src, alt: job.name });
+            const stage = h('div', { class: 'viewer-stage' }, img);
+            // Klik på billedet skifter mellem tilpasset og fuld størrelse.
+            img.addEventListener('click', () => {
+                stage.classList.toggle('zoomed');
+                img.title = stage.classList.contains('zoomed') ? 'Klik for at tilpasse til vinduet' : 'Klik for fuld størrelse';
+            });
+            img.title = 'Klik for fuld størrelse';
+            content = stage;
+        } else {
+            content = h('div', { class: 'viewer-stage text' }, h('div', { class: 'viewer-page' }, file.text));
+        }
+        const closeBtn = h('button', { type: 'button', class: 'viewer-close', 'aria-label': 'Luk forstørret visning', html: icons.close, onclick: done });
+        const overlay = h(
+            'div',
+            {
+                class: 'viewer-overlay',
+                role: 'dialog',
+                'aria-modal': 'true',
+                'aria-label': `Filvisning: ${job.name}`,
+                onclick: e => e.target === overlay && done(),
+            },
+            h('div', { class: 'viewer-bar' }, h('div', { class: 'viewer-title' }, h('strong', {}, job.name), h('span', {}, ` · ${job.id}`)), closeBtn),
+            content,
+        );
+        content.addEventListener('click', e => e.target === content && done());
+        document.body.append(overlay);
+        document.addEventListener('keydown', onKey, true);
+        closeBtn.focus();
     }
 
     function updateStickyHeight() {
@@ -121,11 +200,19 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const id = `f-${f.key}`;
         const placeholder = mixed ? 'forskellig' : f.placeholder || '';
         let input;
+        let control;
         if (f.options) {
-            input = h('input', { id, type: 'text', list: `dl-${f.key}`, value, placeholder, autocomplete: 'off' });
+            input = h('input', { id, type: 'text', value, placeholder, spellcheck: 'false' });
+            control = combobox(input, f.options, { label: f.label });
         } else {
-            input = h('textarea', { id, rows: 1, value, placeholder, spellcheck: 'true' });
+            input = h('textarea', { id, rows: 1, value, placeholder });
             if (!f.multiline) input.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault());
+            if (f.auto) {
+                input.spellcheck = false;
+                control = input;
+            } else {
+                control = spellField(input);
+            }
         }
         if (f.auto) {
             input.readOnly = true;
@@ -140,8 +227,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 id: `field-${f.key}`,
             },
             h('label', { for: id }, f.label),
-            input,
-            f.options ? h('datalist', { id: `dl-${f.key}` }, f.options.map(o => h('option', { value: o }))) : null,
+            control,
         );
 
         input.addEventListener('input', () => {
@@ -165,6 +251,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     }
 
     function renderForm() {
+        closeSpellMenu();
         fieldRefs.clear();
         if (!selected.size) {
             form.replaceChildren(h('div', { class: 'form-empty' }, 'Vælg et eller flere registreringsjobs i listen til højre for at se skemaet.'));
@@ -195,7 +282,12 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             renderJobList();
         },
     });
-    const jobList = h('ul', { class: 'job-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Registreringsjobs' });
+    const jobList = h('ul', {
+        class: 'job-list',
+        role: 'listbox',
+        'aria-multiselectable': 'true',
+        'aria-label': 'Registreringsjobs. Klik vælger ét job, Shift+klik vælger flere, Ctrl+klik vælger alle jobs i et interval.',
+    });
 
     const headMenu = h('div', { class: 'head-menu', hidden: true });
     let removeHeadMenu = null;
@@ -222,8 +314,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                                 selected.clear();
                                 if (!all) reg.jobs.forEach(j => selected.add(j.id));
                                 closeHeadMenu();
+                                updateRowSelection();
                                 onSelectionChanged();
-                                renderJobList();
                             },
                         },
                         all ? 'Fjern markering af alle jobs' : 'Marker alle jobs',
@@ -237,15 +329,63 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     );
     cleanups.push(() => removeHeadMenu?.());
 
-    function renderJobList() {
+    const visibleJobs = () => {
         const q = norm(jobQuery.trim());
-        const jobs = reg.jobs.filter(j => !q || norm(j.name).includes(q) || String(j.id).includes(q));
+        return reg.jobs.filter(j => !q || norm(j.name).includes(q) || String(j.id).includes(q));
+    };
+
+    function renderJobList() {
+        const jobs = visibleJobs();
         if (!jobs.length) {
             jobList.replaceChildren(h('li', { class: 'job-empty' }, 'Ingen registreringsjobs matcher.'));
             return;
         }
         jobList.replaceChildren(...jobs.map(jobRow));
     }
+
+    function updateRowSelection() {
+        jobList.querySelectorAll('.job-row').forEach(li => {
+            const on = selected.has(Number(li.dataset.id));
+            li.classList.toggle('selected', on);
+            li.setAttribute('aria-selected', String(on));
+        });
+    }
+
+    // Klik: vælg kun dette job (et klik på det eneste valgte job fravælger det).
+    // Shift+klik: tilføj/fjern jobbet fra markeringen.
+    // Ctrl+klik: markér alle jobs mellem det sidst valgte og dette.
+    let pendingDeselect = null;
+    function chooseJob(job, e) {
+        clearTimeout(pendingDeselect);
+        if (e.ctrlKey || e.metaKey) {
+            const list = visibleJobs().some(j => j.id === anchor) ? visibleJobs() : reg.jobs;
+            const a = list.findIndex(j => j.id === anchor);
+            const b = list.findIndex(j => j.id === job.id);
+            if (a < 0) selected.add(job.id);
+            else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) selected.add(list[i].id);
+        } else if (e.shiftKey) {
+            if (selected.has(job.id)) selected.delete(job.id);
+            else selected.add(job.id);
+            anchor = job.id;
+        } else if (selected.size === 1 && selected.has(job.id)) {
+            // Vent lidt, så et dobbeltklik (omdøb) ikke fravælger jobbet.
+            const deselect = () => {
+                selected.delete(job.id);
+                updateRowSelection();
+                onSelectionChanged();
+            };
+            if (e.type === 'click') pendingDeselect = setTimeout(deselect, 260);
+            else deselect();
+            return;
+        } else {
+            selected.clear();
+            selected.add(job.id);
+            anchor = job.id;
+        }
+        updateRowSelection();
+        onSelectionChanged();
+    }
+    cleanups.push(() => clearTimeout(pendingDeselect));
 
     function jobRow(job) {
         const nameEl = h('span', { class: 'job-name', title: 'Dobbeltklik for at omdøbe' }, job.name);
@@ -255,29 +395,28 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 class: 'job-row' + (selected.has(job.id) ? ' selected' : ''),
                 role: 'option',
                 tabindex: '0',
+                'data-id': job.id,
                 'aria-selected': String(selected.has(job.id)),
                 onclick: e => {
                     if (e.target.closest('input')) return;
-                    toggle();
+                    if (e.detail > 1) return; // andet klik i et dobbeltklik
+                    chooseJob(job, e);
                 },
                 onkeydown: e => {
                     if (e.target !== li) return;
                     if (e.key === ' ' || e.key === 'Enter') {
                         e.preventDefault();
-                        toggle();
+                        chooseJob(job, e);
                     } else if (e.key === 'F2') startRename();
+                    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        (e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.focus();
+                    }
                 },
             },
             nameEl,
             h('span', { class: 'job-id' }, job.id),
         );
-        function toggle() {
-            if (selected.has(job.id)) selected.delete(job.id);
-            else selected.add(job.id);
-            li.classList.toggle('selected', selected.has(job.id));
-            li.setAttribute('aria-selected', String(selected.has(job.id)));
-            onSelectionChanged();
-        }
         function startRename() {
             const input = h('input', { type: 'text', class: 'job-rename', value: job.name, 'aria-label': 'Nyt navn' });
             let done = false;
@@ -307,6 +446,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         }
         nameEl.addEventListener('dblclick', e => {
             e.stopPropagation();
+            clearTimeout(pendingDeselect);
             startRename();
         });
         return li;
@@ -318,7 +458,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     }
 
     // ------------------------------------------------------------ Værktøjer (højre bund)
-    const toolTabs = h('div', { class: 'tool-tabs', role: 'tablist' });
+    const toolTabs = h('div', { class: 'tool-tabs', role: 'tablist', title: 'Træk op eller ned for at ændre størrelsen' });
     const toolBody = h('div', { class: 'tool-body', role: 'tabpanel' });
     const burgerMenu = h('div', { class: 'burger-menu', hidden: true });
     let removeBurger = null;
@@ -389,32 +529,32 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                     h(
                         'div',
                         { class: 'nav-box' },
-                    h(
-                        'div',
-                        { class: 'nav-head' },
-                        h('button', { type: 'button', class: 'nav-title', onclick: () => scrollToSection(sec.id) }, sec.title),
-                        h('button', {
-                            type: 'button',
-                            class: 'nav-toggle',
-                            'aria-expanded': String(open),
-                            'aria-label': open ? `Fold ${sec.title} sammen` : `Vis felter i ${sec.title}`,
-                            html: open ? icons.chevronUp : icons.chevronDown,
-                            onclick: () => {
-                                if (open) navOpen.delete(sec.id);
-                                else navOpen.add(sec.id);
-                                renderTools();
-                            },
-                        }),
-                    ),
-                    open
-                        ? h(
-                              'ul',
-                              { class: 'nav-fields' },
-                              sec.fields.map(f =>
-                                  h('li', {}, h('button', { type: 'button', class: f.key === activeField ? 'active' : null, 'data-key': f.key, onclick: () => scrollToField(f.key) }, f.label)),
-                              ),
-                          )
-                        : null,
+                        h(
+                            'div',
+                            { class: 'nav-head' },
+                            h('button', { type: 'button', class: 'nav-title', onclick: () => scrollToSection(sec.id) }, sec.title),
+                            h('button', {
+                                type: 'button',
+                                class: 'nav-toggle',
+                                'aria-expanded': String(open),
+                                'aria-label': open ? `Fold ${sec.title} sammen` : `Vis felter i ${sec.title}`,
+                                html: open ? icons.chevronUp : icons.chevronDown,
+                                onclick: () => {
+                                    if (open) navOpen.delete(sec.id);
+                                    else navOpen.add(sec.id);
+                                    renderTools();
+                                },
+                            }),
+                        ),
+                        open
+                            ? h(
+                                  'ul',
+                                  { class: 'nav-fields' },
+                                  sec.fields.map(f =>
+                                      h('li', {}, h('button', { type: 'button', class: f.key === activeField ? 'active' : null, 'data-key': f.key, onclick: () => scrollToField(f.key) }, f.label)),
+                                  ),
+                              )
+                            : null,
                     ),
                 );
             }),
@@ -437,6 +577,87 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         ref.wrap.classList.add('flash');
         setTimeout(() => ref.wrap.classList.remove('flash'), 900);
     }
+
+    // ------------------------------------------------------------ Træk værktøjsmenuen op/ned
+    const toolsPanel = h('section', { class: 'tools-panel', 'aria-label': 'Værktøjer' });
+    const panelHeadWrap = h('div', { class: 'panel-head-wrap' });
+    const side = h('aside', { class: 'side' });
+    const grip = h('div', {
+        class: 'tools-grip',
+        role: 'separator',
+        tabindex: '0',
+        'aria-orientation': 'horizontal',
+        'aria-label': 'Træk for at ændre størrelsen på værktøjsmenuen',
+        title: 'Træk op eller ned',
+    });
+
+    function toolsLimits() {
+        const min = toolTabs.offsetHeight + 2;
+        const max = Math.max(min, side.clientHeight - panelHeadWrap.offsetHeight);
+        return { min, max };
+    }
+    function setToolsHeight(px) {
+        const { min, max } = toolsLimits();
+        const hgt = Math.min(max, Math.max(min, px));
+        ui.toolsRatio = hgt / side.clientHeight;
+        side.style.setProperty('--tools-h', `${(ui.toolsRatio * 100).toFixed(3)}%`);
+    }
+    if (ui.toolsRatio != null) side.style.setProperty('--tools-h', `${(ui.toolsRatio * 100).toFixed(3)}%`);
+
+    function startDrag(e, threshold) {
+        if (e.button !== 0) return;
+        const startY = e.clientY;
+        const startH = toolsPanel.offsetHeight;
+        let dragging = false;
+        const move = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            const dy = ev.clientY - startY;
+            if (!dragging && Math.abs(dy) < threshold) return;
+            if (!dragging) {
+                dragging = true;
+                side.classList.add('resizing');
+                closeBurger();
+            }
+            ev.preventDefault();
+            setToolsHeight(startH - dy);
+        };
+        const up = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            side.classList.remove('resizing');
+            if (dragging) {
+                // Et træk må ikke samtidig tælle som et klik på en fane.
+                const block = ev => {
+                    ev.stopPropagation();
+                    ev.preventDefault();
+                };
+                window.addEventListener('click', block, { capture: true, once: true });
+                setTimeout(() => window.removeEventListener('click', block, { capture: true }), 0);
+            }
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    }
+    grip.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        startDrag(e, 0);
+    });
+    toolTabs.addEventListener('pointerdown', e => {
+        if (e.target.closest('.burger-menu')) return;
+        startDrag(e, 6);
+    });
+    grip.addEventListener('keydown', e => {
+        const step = e.shiftKey ? 80 : 24;
+        if (e.key === 'ArrowUp') setToolsHeight(toolsPanel.offsetHeight + step);
+        else if (e.key === 'ArrowDown') setToolsHeight(toolsPanel.offsetHeight - step);
+        else if (e.key === 'Home') setToolsHeight(Infinity);
+        else if (e.key === 'End') setToolsHeight(0);
+        else return;
+        e.preventDefault();
+    });
 
     // ------------------------------------------------------------ Gem
     function save() {
@@ -470,25 +691,19 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     document.addEventListener('keydown', onKey);
     cleanups.push(() => document.removeEventListener('keydown', onKey));
 
-    const onResize = () => form.querySelectorAll('textarea').forEach(autosize);
+    const onResize = () => {
+        form.querySelectorAll('textarea').forEach(autosize);
+        updateStickyHeight();
+    };
     window.addEventListener('resize', onResize);
     cleanups.push(() => window.removeEventListener('resize', onResize));
+    cleanups.push(closeSpellMenu);
 
     // ------------------------------------------------------------ Opbygning
-    root.append(
-        header,
-        h(
-            'div',
-            { class: 'workspace' },
-            skemaPane,
-            h(
-                'aside',
-                { class: 'side' },
-                h('section', { class: 'jobs-panel', 'aria-label': 'Registreringsjobs' }, h('div', { class: 'panel-head-wrap' }, panelHead, h('div', { class: 'jobs-search-wrap' }, jobSearch, h('span', { class: 'icon', html: icons.search })), headMenu), jobList),
-                h('section', { class: 'tools-panel', 'aria-label': 'Værktøjer' }, toolTabs, toolBody),
-            ),
-        ),
-    );
+    panelHeadWrap.append(panelHead, h('div', { class: 'jobs-search-wrap' }, jobSearch, h('span', { class: 'icon', html: icons.search })), headMenu);
+    toolsPanel.append(grip, toolTabs, toolBody);
+    side.append(h('section', { class: 'jobs-panel', 'aria-label': 'Registreringsjobs' }, panelHeadWrap, jobList), toolsPanel);
+    root.append(header, h('div', { class: 'workspace' }, skemaPane, side));
     setDirty(false);
     renderSticky();
     renderForm();
