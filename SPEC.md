@@ -162,4 +162,4 @@ In order to set up the server we will be using Gradle and Java where you should 
   - Emne \= Emnekategori
   - Tilgængelighed \= Tilgængelighed
   - Ophavsretstatus \= Brug af materialer
-  - Startdato / slutdato \= Datering
+  - Startdato / slutdato \= Datering 
