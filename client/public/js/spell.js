@@ -16,8 +16,32 @@ const DICT_URL = '/dict/da_DK';
 
 let loading = null;
 let speller = null;
-const ignored = new Set(); // ord brugeren har valgt at ignorere (gælder resten af sessionen)
 const live = new Set(); // tilknyttede felter
+
+// "Ignorer" gælder kun for den aktuelle registrering og den aktuelle bruger,
+// og huskes i browseren.
+let ignored = new Set();
+let ignoreKey = null;
+
+/** Kaldes når en registrering åbnes, så de ignorerede ord for den indlæses. */
+export function setSpellContext({ userId, regKey }) {
+    ignoreKey = `stads-prototype:ignorerede-ord:${userId}:${regKey}`;
+    try {
+        ignored = new Set(JSON.parse(localStorage.getItem(ignoreKey)) || []);
+    } catch {
+        ignored = new Set();
+    }
+}
+
+function ignoreWord(word) {
+    ignored.add(word.toLocaleLowerCase('da'));
+    if (!ignoreKey) return;
+    try {
+        localStorage.setItem(ignoreKey, JSON.stringify([...ignored]));
+    } catch {
+        /* ignorer */
+    }
+}
 
 export function loadSpeller() {
     if (!loading) {
@@ -479,7 +503,7 @@ function openMenu(field, err, anchor) {
                     role: 'menuitem',
                     class: 'spell-action',
                     onclick: () => {
-                        ignored.add(err.word.toLocaleLowerCase('da'));
+                        ignoreWord(err.word);
                         closeMenu();
                         refreshAll();
                         textarea.focus();
@@ -487,8 +511,8 @@ function openMenu(field, err, anchor) {
                 },
                 'Ignorer',
             ),
-            // Tilføj til ordbog har (endnu) ingen funktion, jf. SPEC.md.
-            h('button', { type: 'button', role: 'menuitem', class: 'spell-action' }, 'Tilføj til ordbog'),
+            // Personlig ordbog (gælder alle registreringer for brugeren) har endnu ingen funktion, jf. SPEC.md.
+            h('button', { type: 'button', role: 'menuitem', class: 'spell-action' }, 'Tilføj til personlig ordbog'),
         ),
     );
     document.body.append(menu);

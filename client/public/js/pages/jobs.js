@@ -204,7 +204,7 @@ export function renderJobsPage(root, { user, navigate }) {
             toast(`Registreringen er låst. Kun ejeren (${reg.owner}) kan åbne den.`);
             return;
         }
-        navigate(`#/registrering/${reg.key}${jobId != null ? `/${jobId}` : ''}`);
+        navigate(`#/registrering/${encodeURIComponent(reg.key)}${jobId != null ? `/${jobId}` : ''}`);
     }
 
     function cells(values) {
@@ -285,7 +285,8 @@ export function renderJobsPage(root, { user, navigate }) {
     function inTab(r) {
         if (state.tab === 'korrektur') return r.status === 'korrektur';
         if (r.status === 'korrektur') return false;
-        return state.tab === 'mine' ? r.owner === user.id : r.owner !== user.id;
+        // "Alle registreringer" viser både brugerens egne og andres.
+        return state.tab === 'mine' ? r.owner === user.id : true;
     }
 
     function search(r) {

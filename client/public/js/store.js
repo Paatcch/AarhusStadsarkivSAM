@@ -1,7 +1,12 @@
 // Registreringer gemmes lokalt i browseren (localStorage).
 // Første gang siden åbnes, oprettes eksempeldata.
 
-import { INDHOLDSTYPER, EMNER, OPHAVSRETSSTATUS } from './schema.js';
+import { OLD_VALUES } from './schema.js';
+
+// Eksempelværdier fra listerne på aarhusarkivet.dk (se schema.js).
+const FOTO_TYPER = ['Billeder / By- og gadebilleder', 'Billeder / Portræt', 'Billeder / Luftfoto', 'Billeder / Postkort'];
+const DOK_TYPER = ['Registre og protokoller / Mødereferater og forhandlingsprotokoller', 'Registre og protokoller / Diverse fortegnelser', 'Statistisk og økonomisk materiale / Regnskaber og budgetmateriale', 'Forskrifter og vedtægter / Vedtægter', 'Manuskripter / Korrespondance', 'Kommunale sager og planer / Emnesager', 'Publikationer / Pjecer, pamfletter'];
+const EKSEMPEL_EMNER = ['Kultur og fritid / Folkekultur og dagligdagsliv', 'Samfund / Beskæftigelse og arbejdsløshed', 'Erhverv / Fagforeninger', 'Samfund / Bolig, byggeri og byplanlægning', 'Kultur og fritid / Arkitektur', 'Samfund / Foreninger', 'Erhverv / Detailhandel og service', 'Kultur og fritid'];
 
 // v3: dokument-jobs har en PDF-fil til "Filvisning".
 const KEY = 'stads-prototype:registreringer:v3';
@@ -30,8 +35,94 @@ export function getRegistrations() {
             cache = seed();
             persist();
         }
+        // Værdier fra de gamle rullelister omdannes til listerne fra aarhusarkivet.dk.
+        if (migrateOldValues(cache)) persist();
+        // "Testbilleder" er erstattet af "Jens Jensen" – fjern den fra gemte data.
+        const before = cache.length;
+        cache = cache.filter(r => !REMOVED_KEYS.includes(r.key));
+        if (cache.length !== before) persist();
+        // Nye eksempel-registreringer tilføjes uden at slette det brugeren har lavet.
+        for (const extra of extraRegistrations()) {
+            const existing = cache.find(r => r.key === extra.key);
+            if (!existing) {
+                cache.splice(1, 0, extra);
+                persist();
+                continue;
+            }
+            // Administrations-felterne udfyldes også i data der allerede er gemt (kun tomme felter).
+            let changed = false;
+            for (const job of existing.jobs) {
+                // Gamle navne (filnavnet) omdøbes til "Billed 1, 2, 3" – navne brugeren selv har givet, beholdes.
+                const i = TEST_IMAGES.findIndex(f => f.replace(/\.jpg$/i, '') === job.name);
+                if (i >= 0) {
+                    job.name = `Billed ${i + 1}`;
+                    changed = true;
+                }
+                for (const [k, v] of Object.entries(EXTRA_AUTO_FIELDS)) {
+                    if (!job.fields[k]) {
+                        job.fields[k] = v;
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) persist();
+        }
     }
     return cache;
+}
+
+// Billederne i client/public/job-images/Images-for-test. Intet er udfyldt.
+const TEST_IMAGES = [
+    '1968xxxx-03-Anny, Bendt og ambassadør Bagger.jpg',
+    '1968xxxx-04-Trælasten, Horsens.jpg',
+    '1975xxxx-03-Bendt, den svenske ambassadørpar samt Kong Carl Gustav ved Kong Carl Gustavs officielle besøg efter Margrethes tronbestigelse i 1972.jpg',
+];
+
+const REMOVED_KEYS = ['testbilleder'];
+
+// Kun administrations-felterne er udfyldt i "Jens Jensen".
+const EXTRA_AUTO_FIELDS = {
+    oprettelsesdato: '2026-11-12',
+    oprettetAf: 'CJK',
+    opdateringsdato: '2026-11-12',
+    opdateretAf: 'CJK',
+};
+
+function extraRegistrations() {
+    return [
+        {
+            key: 'Jens Jensen',
+            title: 'Jens Jensen',
+            created: '2026-11-12',
+            id: '91+00417',
+            owner: 'CJK',
+            locked: false,
+            status: 'aktiv',
+            group: null,
+            jobs: TEST_IMAGES.map((file, i) => ({
+                id: i + 1,
+                name: `Billed ${i + 1}`,
+                fields: { ...EXTRA_AUTO_FIELDS },
+                file: { type: 'image', name: file, src: `/job-images/Images-for-test/${encodeURIComponent(file)}` },
+            })),
+        },
+    ];
+}
+
+function migrateOldValues(regs) {
+    let changed = false;
+    for (const reg of regs) {
+        for (const job of reg.jobs) {
+            for (const [key, map] of Object.entries(OLD_VALUES)) {
+                const v = job.fields[key];
+                if (v && map[v]) {
+                    job.fields[key] = map[v];
+                    changed = true;
+                }
+            }
+        }
+    }
+    return changed;
 }
 
 export function getRegistration(key) {
@@ -153,7 +244,7 @@ function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
     const pool = kind === 'foto' ? FOTO_NAVNE : DOK_NAVNE;
     const pick = arr => arr[Math.floor(rand() * arr.length)];
     const startYear = 1890 + Math.floor(rand() * 90);
-    const typer = kind === 'foto' ? INDHOLDSTYPER.slice(0, 3) : INDHOLDSTYPER.slice(3);
+    const typer = kind === 'foto' ? FOTO_TYPER : DOK_TYPER;
     const typeForAll = pick(typer);
     const jobs = [];
     for (let i = 0; i < count; i++) {
@@ -170,14 +261,14 @@ function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
                 abstrakt: pick(ABSTRAKTER),
                 startdato: `${year}`,
                 slutdato: `${year + Math.floor(rand() * 4)}`,
-                emne: rand() < 0.6 ? EMNER[0] : pick(EMNER),
+                emne: rand() < 0.6 ? EKSEMPEL_EMNER[0] : pick(EKSEMPEL_EMNER),
                 oprettelsesdato: created,
                 oprettetAf: owner,
                 opdateringsdato: created,
                 opdateretAf: owner,
                 kurator: 'Aarhus Stadsarkiv',
-                tilgaengelighed: 'Under proces',
-                ophavsretsstatus: kind === 'foto' ? OPHAVSRETSSTATUS[4] : OPHAVSRETSSTATUS[6],
+                tilgaengelighed: 'På magasin',
+                ophavsretsstatus: kind === 'foto' ? 'Alle rettigheder forbeholdes' : 'I offentlig eje',
             },
             // Fotos uden digitaliseret fil vises som en grå boks.
             file: kind === 'foto' ? null : { type: 'pdf', name: `${name}.pdf`, text: docText(name, arkivskaber, year) },
@@ -189,15 +280,15 @@ function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
 // De tre billeder fra mappen job-images (kopieret til client/public/job-images).
 function imageJobs(created, owner) {
     const common = {
-        indholdstype: INDHOLDSTYPER[0],
+        indholdstype: 'Billeder / Portræt',
         arkivskaber: 'Aarhus Stadsarkiv',
         oprettelsesdato: created,
         oprettetAf: owner,
         opdateringsdato: created,
         opdateretAf: owner,
         kurator: 'Aarhus Stadsarkiv',
-        tilgaengelighed: 'Under proces',
-        ophavsretsstatus: OPHAVSRETSSTATUS[4],
+        tilgaengelighed: 'På magasin',
+        ophavsretsstatus: 'Alle rettigheder forbeholdes',
     };
     const jobs = [
         {
@@ -205,7 +296,7 @@ function imageJobs(created, owner) {
             src: '/job-images/aarhus-teaters-skuespillere.jpg',
             fields: {
                 overskrift: 'Aarhus Teaters skuespillere Alfred Cohn, Vilhelm Birch og Charles Scwanenflügel på fortorvscafé i Aarhus.',
-                emne: 'Kultur og fritid',
+                emne: 'Kultur og fritid / Teater, film, radio og tv',
                 person: 'Alfred Cohn; Vilhelm Birch; Charles Scwanenflügel',
                 organisation: 'Aarhus Teater',
                 stedangivelse: 'Aarhus',
@@ -216,7 +307,7 @@ function imageJobs(created, owner) {
             src: '/job-images/siluet-distriktslaege-weis.jpg',
             fields: {
                 overskrift: 'Siluet af distriktslæge Ernst Peter Weis',
-                emne: 'Dagligliv',
+                emne: 'Samfund / Sundhedsvæsen',
                 person: 'Ernst Peter Weis',
             },
         },
@@ -227,7 +318,8 @@ function imageJobs(created, owner) {
                 overskrift: 'Skejby Kirkes døbefond 1965',
                 startdato: '1965',
                 slutdato: '1965',
-                emne: 'Bygninger og arkitektur',
+                indholdstype: 'Billeder / Afbildning af arkitektur og bygning',
+                emne: 'Steder / Kirker',
                 organisation: 'Skejby Kirke',
                 stedangivelse: 'Skejby',
                 genstand: 'Døbefont',

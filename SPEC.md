@@ -7,7 +7,7 @@ The page shows current registrations, which contain registration-jobs
 This page should have three tabs that display the following:
 
 - all current registrations owned by the user. This is what is shown by default. This tab should be called “Mine Registreringer”
-- all other registrations (registrations owned by other users). This tab should be called “Alle registeringer”
+- all registrations (registrations owned by other users and the user self). This tab should be called “Alle registeringer”
 - all registrations that are finished and awaiting proofreading. This tab should be called “Korrektur”
 
 Registrations are displayed in the following format:
@@ -83,7 +83,7 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 - Selve menu for registeringsjobs og tool menu skal forblive som det plejer.
 - Når jeg klikker på en af de to jobs skal der være en tynd mørkeblå kant for at signalerer at det er den jeg arbejder på. Dette betyder også at alt funktionalitet med tools menuen og registeringsjobs siden nu kun gælder for dette skema.
 - man skal kunne dynamisk ændre hvilken en af skemaerne der fylder mest ved at hive i midten af dem.
-- hvis der er to skemaer skal begge skemaer have et lille kryds i højre øverste hjørne. Hvis det klikkes skal der gåes tilbage til kun at have det skema på skermen som ikke blev lukket. hvis der kun er et skema skal der ikke være et kryds i hjørnet.
+- hvis der er to skemaer skal begge skemaer have et lille kryds i højre øverste hjørne. den skal ikke have en ring omkring og når man holder cursoren hen over skal krydset selv blive mørkeblå. Hvis det klikkes skal der gåes tilbage til kun at have det skema på skærmen som ikke blev lukket Der skal også være noget luft mellem krydset og filvisiningerne. Hvis der kun er et skema, skal der ikke være et kryds i hjørnet.
 - lukkes et skema gemmes ændringerne som hvis man skrev i et skema og klikkede på et nyt registeringsjob.
 
 **Tools menu:**
@@ -111,7 +111,7 @@ Den hvide header under den blå (som altid er tilstede), skal altid være synlig
 - I toppen er en sticky header med en oversigt over det valgte skema. Den har job navnet og ID, samt et preview af billedet, hvis registreringen omhandler billeder (den kan vises som en grå boks for nu). Den er sticky så den bliver i toppen af skemaet selvom brugeren scroller. Hvis de trykker på den lille pil, foldes den op, hvilket kan ses på image 6\.
 - Der er to størrelser på felter; stor som står på en linje for sig, og lille hvor to står ved siden af hinanden. Hvis de står ved siden af hinanden, skal de have en naturlig sammenhæng og have små værdier (f.eks. start og slut dato) ellers skal feltet være stort.
 - Hvis teksten man skriver i et felt kommer hen til højre side af feltet, skal feltet gøres højere, så der er plads til teksten (ligesom i Titel 5 på image 5\)
-- Der skal tilføjes en dansk stavekontrol som for nu kun tjekker om ordene er stavet forkert og hvis de er tilføjer en rød squickly line nedenunder. hvis man venstreklikker over ordet skal man kunne se nogle forslag på korrekt stavemåde inklusiv en knap til ignorer og en knap til tilføj til ordbog (tilføj til ordbog knappen skal ikke have funktionalitet)
+- Der skal tilføjes en dansk stavekontrol som for nu kun tjekker om ordene er stavet forkert og hvis de er tilføjer en rød squickly line nedenunder. Hvis man venstreklikker over ordet skal man kunne se nogle forslag på korrekt stavemåde inklusiv en knap til ignorer som skal ignorere alle de samme ord på kun den registrering og for den bruger og en knap til tilføj til personlig ordbog som skal ignorere den i alle job registreringer og på tværs af jobs for den bruger (tilføj til ordbog knappen skal ikke have funktionalitet lige nu)
 - De menuer der har en drop down menu skal ikke bruge den indbyggede browser dropdown, men derimod en dropdown ligesom VS Code. Når man begynder at skrive i feltet, ville den finde den bedste match. Stilen skal være det samme som resten af programmet. Menuen skal forsvinde når man scroller og tekstfeltet ikke er synlig mere, og genåbne når tekstfeltet bliver synlig igen, medmindre man ikke har cursorerne i feltet mere.
 - Boksen “Filvisning” skal benyttes til at vise et preview af, hvad end job man arbejder på. Så fx arbejder man på et billede, skal det indeholde et thumbnail af dette billede, er det en tekst skal man kunne se et thumbnail at teksten osv. Derudover hvis man klikker på det, skal det være muligt at se en forstørret version af billedet. Hvis det er en tekst, skal den åbne pdf, eller den filtype det er.
 - Boksen “Filvisning” skal kun være der hvis der er en fil at vise. Derudover hvis der er en fil som skal vises skal man kun kunne se filen og ikke nogen grå baggrund eller boks rundt om den.
@@ -140,4 +140,9 @@ In order to set up the server we will be using Gradle and Java where you should 
 - REALLY IMPORTANT: The web window should fit on all screen sizes. It needs to have a dynamic web design. This means that if I have a smaller, larger, narrow or wide screen the website should make everything fit well on this.
 - In the folder “job-images” there are three images. I would like you to create three jobs that contain these images, and it should be possible to work on the their skema.
 - Double check all lines and boxes line up with the Design-images there should not be any differences, except for different screen sizes
-
+- When following SAM then the fields that have a dropdown has the equivalent that should be taken from [https\://www\.aarhusarkivet.dk/search](https://www.aarhusarkivet.dk/search) here there are the following list and how it corresponds to our SAM
+  - Indholdstype \= Materialetype
+  - Emne \= Emnekategori
+  - Tilgængelighed \= Tilgængelighed
+  - Ophavsretstatus \= Brug af materialer
+  - Start dato / slutdato \= Datering

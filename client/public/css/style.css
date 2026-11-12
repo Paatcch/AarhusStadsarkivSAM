@@ -303,25 +303,48 @@ button { cursor: pointer; }
 
 /* Faner */
 .tabs-band {
+    position: relative;
     margin-top: 32px;
     padding: 18px var(--content-left) 0;
     background: linear-gradient(to bottom, var(--white), var(--light-gray));
-    border-bottom: 1px solid var(--mid-gray);
 }
+/* Den lange vandrette linje. Den tegnes ÉN gang – oven på de inaktive faner
+   (som ikke har deres egen bundkant) og under den aktive fane. Så ligger
+   fanernes bund og linjen altid præcis på samme pixel, også ved 125/150 %
+   skalering i Windows. */
+.tabs-band::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--mid-gray);
+    z-index: 1;
+    pointer-events: none;
+}
+/* LÅST TIL IMAGE 1 (ændres kun hvis SPEC.md/design-images siger det):
+   fanerne står 170–210 px fra toppen, og er 234 / 234 / 137 px brede med
+   centreret tekst. Placeringen må ikke afhænge af vinduets højde. */
 .tabs { display: flex; gap: 20px; }
 .tab {
+    position: relative;
+    flex: none;
     height: 40px;
+    min-width: 137px;
     padding: 0 26px;
-    margin-bottom: -1px;
+    text-align: center;
     border: 1px solid var(--mid-gray);
+    border-bottom: 0;
     border-radius: 4px 4px 0 0;
     background: var(--light-gray);
     color: var(--dark-gray);
     font-size: 19px;
     white-space: nowrap;
 }
+.tab:nth-child(-n+2) { min-width: 234px; } /* "Mine" og "Alle Registreringer" */
 .tab:hover { background: var(--white); }
-.tab.active { background: var(--white); border-bottom-color: var(--white); }
+.tab.active { background: var(--white); z-index: 2; } /* dækker linjen under sig */
 
 /* Tabel */
 .table { margin: 46px var(--content-left) 0; max-width: max(1101px, 64vw); }
@@ -393,7 +416,8 @@ button { cursor: pointer; }
 
 .tr[data-key]:hover { background: var(--light-gray); }
 
-.tr.selected {
+.tr.selected,
+.tr.selected:hover {
     background: var(--light-blue);
     outline: 2px solid var(--dark-blue);
     outline-offset: -2px;
@@ -542,15 +566,18 @@ body.resize-split-v, body.resize-split-v * { cursor: row-resize !important; }
     width: 28px;
     height: 28px;
     padding: 0;
-    border: 1px solid var(--mid-gray);
-    border-radius: 50%;
-    background: var(--white);
+    border: 0;
+    background: none;
     color: var(--dark-gray);
-    font-size: 14px;
+    font-size: 16px;
     place-items: center;
 }
 .skema-area.split .pane-close { display: grid; }
-.pane-close:hover { background: var(--light-blue); border-color: var(--dark-blue); color: var(--dark-blue); }
+/* Luft mellem krydset og filvisningen */
+.skema-area.split .sticky-summary { padding-right: 64px; }
+/* Ingen ring – kun selve krydset bliver mørkeblåt */
+.pane-close:hover, .pane-close:focus-visible { color: var(--dark-blue); outline: none; }
+.pane-close:hover svg, .pane-close:focus-visible svg { stroke-width: 2.4; }
 
 /* Midten mellem to skemaer – kan trækkes */
 .pane-split {
@@ -942,6 +969,17 @@ body.file-window { height: 100%; }
 .spell-sep { height: 1px; margin: 6px 4px; background: var(--light-gray); }
 .spell-action { color: var(--dark-gray) !important; }
 .spell-menu .spell-action:hover { color: var(--dark-blue) !important; }
+
+/* ---------------------------------------------------------------- Datering (år / måned / dag)
+   Som datofilteret på aarhusarkivet.dk/search */
+.date-row { display: flex; align-items: center; gap: 6px; }
+.field .date-part { min-width: 0; padding-left: 10px; padding-right: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.field .date-year { flex: 2 1 0; }
+.field .date-month, .field .date-day { flex: 1 1 0; }
+.date-sep { flex: none; color: var(--mid-gray); }
+.date-msg { min-height: 0; margin: 4px 0 0 18px; font-size: 13px; color: var(--red); }
+.date-msg:empty { display: none; }
+.field .date-form.invalid .date-part { border-color: var(--red); background: color-mix(in srgb, var(--red) 4%, var(--white)); }
 
 /* ---------------------------------------------------------------- Rulleliste (VS Code-stil) */
 .combo { position: relative; }
@@ -1406,12 +1444,6 @@ body.resize-row .tools-grip::after { opacity: 1; }
     body { font-size: 17px; }
 }
 
-/* Lave skærme (fx bærbare med 720 px eller mindre i højden) */
-@media (max-height: 760px) {
-    .jobs-top { padding-top: 24px; }
-    .tabs-band { margin-top: 20px; }
-    .table { margin-top: 28px; }
-}
 
 /* Et smalt skema (fx ved split screen): felterne står under hinanden */
 @container (max-width: 600px) {
@@ -1433,8 +1465,6 @@ body.resize-row .tools-grip::after { opacity: 1; }
     .toolbar-row { gap: 12px; }
     .filter { flex-basis: 190px; }
     .table { margin-left: max(44px, var(--content-left)); margin-right: 16px; }
-    .tab { font-size: 17px; padding: 0 18px; }
-    .tabs { gap: 12px; }
 }
 
 /* Topmenuen samles bag en menuknap */
@@ -1464,15 +1494,8 @@ body.resize-row .tools-grip::after { opacity: 1; }
     /* Aktuelle jobs: "Oprettet" skjules, så tabellen passer i bredden */
     :root { --cols: minmax(0, 1fr) 96px 54px 52px 36px; }
     .th:nth-child(2), .td:nth-of-type(2) { display: none; }
-    .toolbar-row { flex-wrap: wrap; }
-    .search { flex: 1 1 100%; }
-    .filter { flex: 1 1 100%; }
-    .filter-panel { left: 0; right: auto; width: min(280px, 100%); }
-    .search-input, .filter-btn { height: 44px; font-size: 17px; }
     .tabs-band { overflow-x: auto; scrollbar-width: none; }
     .tabs-band::-webkit-scrollbar { display: none; }
-    .tabs { gap: 8px; }
-    .tab { font-size: 15px; padding: 0 12px; height: 36px; }
     .table { margin-left: 40px; margin-right: 12px; }
     .group-toggle { left: -36px; }
     .tr.child .td:first-of-type { padding-left: 32px; }
@@ -1499,6 +1522,17 @@ body.resize-row .tools-grip::after { opacity: 1; }
     .field textarea, .field input, .spell-mirror { font-size: 16px; }
     .field label { margin-left: 14px; }
     .section-title { font-size: 24px; }
+}
+
+/* Kun på telefoner: søgning og filter under hinanden, mindre faner */
+@media (max-width: 560px) {
+    .toolbar-row { flex-wrap: wrap; gap: 12px; }
+    .search { flex: 1 1 100%; }
+    .filter { flex: 1 1 100%; }
+    .filter-panel { left: 0; right: auto; width: min(280px, 100%); }
+    .search-input, .filter-btn { height: 44px; font-size: 17px; }
+    .tabs { gap: 8px; }
+    .tab, .tab:nth-child(-n+2) { min-width: 0; font-size: 15px; padding: 0 12px; height: 36px; }
 }
 
 @media (max-width: 480px) {

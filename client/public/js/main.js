@@ -158,7 +158,7 @@ function render(hash) {
     document.querySelectorAll('.topnav-link').forEach(a => a.classList.toggle('active', !m && a.getAttribute('href') === '#/'));
     if (m) {
         page.className = 'page page-skema';
-        current = renderSkemaPage(page, { ...ctx, regKey: m[1], jobId: m[2] ? Number(m[2]) : null });
+        current = renderSkemaPage(page, { ...ctx, regKey: decodeURIComponent(m[1]), jobId: m[2] ? Number(m[2]) : null });
     } else {
         page.className = 'page page-jobs';
         document.title = 'SAM – Aktuelle jobs';

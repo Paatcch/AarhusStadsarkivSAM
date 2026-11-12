@@ -8,8 +8,9 @@ import { h, norm, onOutsideClick, today, toast } from '../util.js';
 import { icons } from '../icons.js';
 import { getRegistration, saveRegistration, canOpenRegistration } from '../store.js';
 import { SECTIONS } from '../schema.js';
-import { spellField, closeSpellMenu } from '../spell.js';
+import { spellField, closeSpellMenu, setSpellContext } from '../spell.js';
 import { combobox } from '../combo.js';
+import { dateField } from '../date.js';
 import { fileStage, FILE_CHANNEL } from '../filedoc.js';
 
 const TOOLS = ['Navigation', 'Værktøj', 'Noter', 'Opret entitet'];
@@ -41,6 +42,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         return { isDirty: () => false };
     }
     document.title = `SAM – ${original.title}`;
+    setSpellContext({ userId: user.id, regKey });
 
     // Der arbejdes på en kopi; den gemmes først når brugeren trykker gem.
     const reg = structuredClone(original);
@@ -323,7 +325,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     /** Opdatér et felt i et skema når værdien er ændret et andet sted. */
     function refreshField(v, key) {
         const ref = v.fieldRefs.get(key);
-        if (!ref || document.activeElement === ref.input) return;
+        if (!ref || document.activeElement === ref.input || ref.control.contains(document.activeElement)) return;
         const f = ref.f;
         const { value, mixed } = valueFor(v, key);
         ref.input.value = value;
@@ -331,6 +333,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         ref.wrap.classList.toggle('mixed', mixed);
         autosize(ref.input);
         ref.control.spellRender?.();
+        ref.control.dateRender?.(mixed);
     }
 
     function fieldEl(v, f) {
@@ -339,7 +342,11 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const placeholder = mixed ? 'forskellig' : f.placeholder || '';
         let input;
         let control;
-        if (f.options) {
+        if (f.date) {
+            // Datering som på aarhusarkivet.dk: år / måned / dag
+            input = h('input', { type: 'hidden', value });
+            control = dateField(input, { kind: f.date, id, mixed, required: f.required });
+        } else if (f.options) {
             input = h('input', { id, type: 'text', value, placeholder, spellcheck: 'false' });
             control = combobox(input, f.options, { label: f.label });
         } else {
@@ -356,7 +363,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             input.readOnly = true;
             input.tabIndex = -1;
         }
-        if (f.required) input.setAttribute('aria-required', 'true');
+        if (f.required && !f.date) input.setAttribute('aria-required', 'true');
 
         const wrap = h(
             'div',
@@ -384,7 +391,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             // Det andet skema viser måske de samme jobs.
             for (const o of views) if (o !== v && [...o.selected].some(x => ids.has(x))) refreshField(o, f.key);
         });
-        input.addEventListener('focus', () => {
+        wrap.addEventListener('focusin', () => {
             v.activeField = f.key;
             markActiveNavField();
         });
