@@ -17,7 +17,7 @@ The registrations are displayed in a table-like format, as shown in the images
 
 When double-clicking a registration, a corresponding registration-job is opened, and the user is taken to the Registrerings-skema page.
 
-- Locks: when a job is locked it is only the owner of the job whom can open it and everyone else can not open it.
+- Locks: when a job is locked it is only the owner of the job who can open it and everyone else can not open it.
 
 ## Grouping registrations
 
@@ -90,9 +90,26 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 
 - På billede 5 er Navigation valgt og den er derfor mørkeblå. Hvis en af de andre tools bliver valgt, skal den blive blå og resten være hvide.
 - Hvis man går ind på en af de andre tools, er indholdet blankt, men tool-titlen skal stadig blive blå (valgt).
-- Navigation:
-  - Her kan brugeren trykke på titlerne (Beskrivelse, Omhandler, Administration, Rettigheder), og så hopper registreringsskemaet hen til det afsnit. Man kan også folde en titel ud og så kan man vælge mellem alle felter, som tilhører den titel. Man kan folde den op igen ved at trykke den lille pil i toppen til højre af boksen.
 - Tools menuen skal kunne trækkes op eller ned således den dækker mere eller mindre af registreingsjobbene.
+
+- Forneden er der de tabs vi har med deres funktionalitet (hvis blank efterlad uden funktionalitet)
+- Navigation tab:
+  - Her kan brugeren trykke på titlerne (Beskrivelse, Omhandler, Administration, Rettigheder), og så hopper registreringsskemaet hen til det afsnit. Man kan også folde en titel ud og så kan man vælge mellem alle felter, som tilhører den titel. Man kan folde den op igen ved at trykke den lille pil i toppen til højre af boksen.
+- Notes tab:
+  - Her skal du kunne skrive noter til specifikke jobs.
+  - Hvis jeg klikker på et job skrives noten til det job specifikt
+  - Hvis jeg markerer flere jobs, kan jeg lave en fælles note. Denne note vil blive tilføjet til alle de individuelle jobs sammen med informationen om at de er i gruppe med de andre filer.
+  - Sletter noter ved at slette teksten.
+  - Hvis man klikker på en gruppe, markeres de jobs fra gruppen og slettes noten, mens alle jobs i gruppen er markeret, slettes den hos alle.
+  - Slettes en gruppe note, mens et enkelt job i gruppen er markeret, slettes noten kun i det enkelte job.
+  - man skal kunne skrive i bold, italic og underline. Dette skal også være muligt med de kendte short cuts
+  - man skal kunne sætte det op i punktform.
+  - Når man klikke på boksen skal musemarkøren være længst til venstre når kassen er tom.
+  - Når man skal skrive med bold, italic, underline skal man kunne bruge et shortcut og ikonet skal redigere med det samme når den er aktiveret / deaktiveret
+- Værktøj tab:
+- Opret entitet tab:
+- Grupper tab:
+- Hjælp tab:
 
 **Header:**
 Den hvide header under den blå (som altid er tilstede), skal altid være synlig inde på registeringsskemasiden.
@@ -145,4 +162,4 @@ In order to set up the server we will be using Gradle and Java where you should 
   - Emne \= Emnekategori
   - Tilgængelighed \= Tilgængelighed
   - Ophavsretstatus \= Brug af materialer
-  - Start dato / slutdato \= Datering
+  - Startdato / slutdato \= Datering

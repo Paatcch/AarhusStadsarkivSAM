@@ -11,10 +11,12 @@ import { SECTIONS } from '../schema.js';
 import { spellField, closeSpellMenu, setSpellContext } from '../spell.js';
 import { combobox } from '../combo.js';
 import { dateField } from '../date.js';
+import { notesPanel, hasNote } from '../notes.js';
 import { fileStage, FILE_CHANNEL } from '../filedoc.js';
 
 const TOOLS = ['Navigation', 'Værktøj', 'Noter', 'Opret entitet'];
-const EXTRA_TOOLS = ['Historik', 'Filer', 'Hjælp'];
+// Fanerne fra SPEC.md. Kun Navigation og Noter har (endnu) funktionalitet.
+const EXTRA_TOOLS = ['Grupper', 'Hjælp'];
 const STACKED = '(max-width: 760px)'; // samme grænse som i style.css
 
 // Huskes mellem besøg på siden.
@@ -152,6 +154,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         updateRowSelection();
         markActiveNavField();
         broadcast();
+        if (ui.tool === 'Noter') renderToolBody();
     }
 
     /** Åbn et job i et skema ved siden af (maks. 2). Med to skemaer udskiftes målskemaet. */
@@ -174,6 +177,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         updateRowSelection();
         markActiveNavField();
         broadcast();
+        if (ui.tool === 'Noter') renderToolBody();
     }
 
     // Lukkes et skema, bevares ændringerne (som når man skifter job) – de gemmes med Gem.
@@ -186,6 +190,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         updateRowSelection();
         markActiveNavField();
         broadcast();
+        if (ui.tool === 'Noter') renderToolBody();
     }
 
     function renderView(v) {
@@ -539,6 +544,15 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         updateRowSelection();
         renderView(active);
         broadcast();
+        if (ui.tool === 'Noter') renderToolBody();
+    }
+
+    // Lille note-ikon på jobs med en note (egen eller fælles)
+    function updateNoteMarks() {
+        jobList.querySelectorAll('.job-row').forEach(li => {
+            const job = reg.jobs.find(j => j.id === Number(li.dataset.id));
+            li.classList.toggle('has-note', !!job && hasNote(reg, job));
+        });
     }
 
     function jobRow(job) {
@@ -546,7 +560,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const li = h(
             'li',
             {
-                class: 'job-row' + (active.selected.has(job.id) ? ' selected' : ''),
+                class: 'job-row' + (active.selected.has(job.id) ? ' selected' : '') + (hasNote(reg, job) ? ' has-note' : ''),
                 role: 'option',
                 tabindex: '0',
                 draggable: 'true',
@@ -579,6 +593,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 ondragend: endJobDrag,
             },
             nameEl,
+            h('span', { class: 'job-note-mark', title: 'Har en note', 'aria-label': 'Har en note', html: icons.note }),
             h('span', { class: 'job-id' }, job.id),
         );
         function startRename() {
@@ -778,7 +793,31 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             ),
             h('div', { class: 'burger-wrap' }, burger, burgerMenu),
         );
-        toolBody.replaceChildren(ui.tool === 'Navigation' ? navigationEl() : h('div', { class: 'tool-blank', 'aria-label': ui.tool }));
+        renderToolBody();
+    }
+
+    let notesEl = null;
+    function renderToolBody() {
+        notesEl?.cleanup?.();
+        notesEl = null;
+        if (ui.tool === 'Navigation') return toolBody.replaceChildren(navigationEl());
+        if (ui.tool === 'Noter') {
+            notesEl = notesPanel({
+                reg,
+                jobs: active.jobs(),
+                onChange: ({ marksChanged }) => {
+                    setDirty(true);
+                    if (marksChanged) updateNoteMarks();
+                },
+                onSelectJobs: ids => {
+                    active.selected = new Set(ids);
+                    active.anchor = ids[0];
+                    onSelectionChanged();
+                },
+            });
+            return toolBody.replaceChildren(notesEl);
+        }
+        toolBody.replaceChildren(h('div', { class: 'tool-blank', 'aria-label': ui.tool }));
     }
 
     // Feltet brugeren står i (i det aktive skema), fremhæves med fed i navigationen.
@@ -1009,6 +1048,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     window.addEventListener('resize', onResize);
     cleanups.push(() => window.removeEventListener('resize', onResize));
     cleanups.push(closeSpellMenu);
+    cleanups.push(() => notesEl?.cleanup?.());
     cleanups.push(() => document.body.classList.remove('dragging-job', 'resizing'));
 
     // ------------------------------------------------------------ Opbygning

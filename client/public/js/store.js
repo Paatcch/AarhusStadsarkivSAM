@@ -52,10 +52,12 @@ export function getRegistrations() {
             // Administrations-felterne udfyldes også i data der allerede er gemt (kun tomme felter).
             let changed = false;
             for (const job of existing.jobs) {
-                // Gamle navne (filnavnet) omdøbes til "Billed 1, 2, 3" – navne brugeren selv har givet, beholdes.
-                const i = TEST_IMAGES.findIndex(f => f.replace(/\.jpg$/i, '') === job.name);
-                if (i >= 0) {
-                    job.name = `Billed ${i + 1}`;
+                // Gamle navne (filnavnet eller "Billed N") omdøbes til "Billede 1, 2, 3" – navne brugeren selv har givet, beholdes.
+                let i = TEST_IMAGES.findIndex(f => f.replace(/\.jpg$/i, '') === job.name);
+                const old = job.name.match(/^Billed (\d+)$/);
+                if (old) i = Number(old[1]) - 1;
+                if (i >= 0 && i < TEST_IMAGES.length) {
+                    job.name = `Billede ${i + 1}`;
                     changed = true;
                 }
                 for (const [k, v] of Object.entries(EXTRA_AUTO_FIELDS)) {
@@ -64,6 +66,13 @@ export function getRegistrations() {
                         changed = true;
                     }
                 }
+            }
+            // Nye jobs i eksempel-registreringen (fx dagbogen) tilføjes med næste ledige ID.
+            for (const job of extra.jobs) {
+                if (!job.seed || existing.jobs.some(j => j.seed === job.seed)) continue;
+                const id = Math.max(0, ...existing.jobs.map(j => j.id)) + 1;
+                existing.jobs.push({ ...job, id });
+                changed = true;
             }
             if (changed) persist();
         }
@@ -99,12 +108,22 @@ function extraRegistrations() {
             locked: false,
             status: 'aktiv',
             group: null,
-            jobs: TEST_IMAGES.map((file, i) => ({
-                id: i + 1,
-                name: `Billed ${i + 1}`,
-                fields: { ...EXTRA_AUTO_FIELDS },
-                file: { type: 'image', name: file, src: `/job-images/Images-for-test/${encodeURIComponent(file)}` },
-            })),
+            jobs: [
+                ...TEST_IMAGES.map((file, i) => ({
+                    id: i + 1,
+                    name: `Billede ${i + 1}`,
+                    fields: { ...EXTRA_AUTO_FIELDS },
+                    file: { type: 'image', name: file, src: `/job-images/Images-for-test/${encodeURIComponent(file)}` },
+                })),
+                // En fysisk dagbog: den har et registreringsjob, men ingen digital fil.
+                {
+                    id: TEST_IMAGES.length + 1,
+                    seed: 'dagbog',
+                    name: 'Dagbog',
+                    fields: { ...EXTRA_AUTO_FIELDS },
+                    file: null,
+                },
+            ],
         },
     ];
 }
