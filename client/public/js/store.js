@@ -277,7 +277,7 @@ function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
     return jobs;
 }
 
-// De tre billeder fra mappen job-images (kopieret til client/public/job-images).
+// De tre billeder i client/public/job-images.
 function imageJobs(created, owner) {
     const common = {
         indholdstype: 'Billeder / Portræt',
