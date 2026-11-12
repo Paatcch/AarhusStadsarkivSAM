@@ -23,5 +23,6 @@ export const icons = {
     minimize: s('<path d="M6 18h12"/>'),
     maximize: s('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'),
     close: s('<path d="M6 6l12 12M18 6L6 18"/>'),
+    external: s('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     warning: s('<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/>'),
 };

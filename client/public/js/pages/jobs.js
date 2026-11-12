@@ -1,8 +1,8 @@
 // "Aktuelle jobs" – forsiden.
 
-import { h, norm, onOutsideClick } from '../util.js';
+import { h, norm, onOutsideClick, toast } from '../util.js';
 import { icons } from '../icons.js';
-import { getRegistrations } from '../store.js';
+import { getRegistrations, canOpenRegistration } from '../store.js';
 
 const TABS = [
     { id: 'mine', label: 'Mine Registreringer' },
@@ -195,6 +195,18 @@ export function renderJobsPage(root, { user, navigate }) {
         rows[rows.length - 1]?.classList.add('last');
     }
 
+    // Låste registreringer kan kun åbnes af ejeren.
+    function canOpen(reg) {
+        return canOpenRegistration(reg, user);
+    }
+    function openReg(reg, jobId) {
+        if (!canOpen(reg)) {
+            toast(`Registreringen er låst. Kun ejeren (${reg.owner}) kan åbne den.`);
+            return;
+        }
+        navigate(`#/registrering/${reg.key}${jobId != null ? `/${jobId}` : ''}`);
+    }
+
     function cells(values) {
         return values.map((v, i) => h('div', { class: 'td' + (i === 0 ? ' td-title' : ''), role: 'cell' }, v));
     }
@@ -212,8 +224,9 @@ export function renderJobsPage(root, { user, navigate }) {
                 tabindex: '0',
                 'data-key': reg.key,
                 onclick: () => select(reg.key),
-                ondblclick: () => navigate(`#/registrering/${reg.key}`),
-                onkeydown: e => e.key === 'Enter' && navigate(`#/registrering/${reg.key}`),
+                title: canOpen(reg) ? null : `Låst – kun ejeren (${reg.owner}) kan åbne registreringen`,
+                ondblclick: () => openReg(reg),
+                onkeydown: e => e.key === 'Enter' && openReg(reg),
             },
             cells([reg.title, reg.created, reg.id, reg.owner, reg.jobs.length, lockCell(reg.locked)]),
         );
@@ -228,8 +241,8 @@ export function renderJobsPage(root, { user, navigate }) {
                             role: 'row',
                             tabindex: '0',
                             title: 'Dobbeltklik for at åbne registreringsjobbet',
-                            ondblclick: () => navigate(`#/registrering/${reg.key}/${job.id}`),
-                            onkeydown: e => e.key === 'Enter' && navigate(`#/registrering/${reg.key}/${job.id}`),
+                            ondblclick: () => openReg(reg, job.id),
+                            onkeydown: e => e.key === 'Enter' && openReg(reg, job.id),
                         },
                         cells([h('span', {}, h('span', { class: 'hit-mark' }, 'Job'), job.name), '', `#${job.id}`, '', '', '']),
                     ),

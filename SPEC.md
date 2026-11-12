@@ -17,6 +17,8 @@ The registrations are displayed in a table-like format, as shown in the images
 
 When double-clicking a registration, a corresponding registration-job is opened, and the user is taken to the Registrerings-skema page.
 
+- Locks: when a job is locked it is only the owner of the job whom can open it and everyone else can not open it.
+
 ## Grouping registrations
 
 Multiple registrations can be grouped together if they are related, this functionality is shown in Image 4\. The registrations share a common title, and are numbered starting at 1\. In this case, only the common title of the registrations is displayed, and users must click an arrow to the left of the title to expand the registrations.
@@ -70,8 +72,19 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 - Trykker man på et registeringsjob toggles den mellem valgt (blå) og uvalgt (hvid).
 - Der kan være valgt flere registeringsjob på samme tid. Denne funktion fungerer ved at når man bare trykker, vælger man kun en ad gangen. Hvis man så holder shift nede kan man vælge flere på samme tid. Har man markeret et job og man så holder ctrl nede mens man trykker på et job længere nede, markeres alle jobs mellem de to jobs.
 - Hvis flere registeringsjobs er valgt, er ét skema synligt til venstre. Hvis et felt er ens i alle registeringer som er valgt (f.eks. hvis startdatoerne er ens) skal denne værdi blive stående i feltet. Hvis de er forskellige, skal der stå “forskellig” i feltet. This is determined field by field.
-- Venstreklik på overskriften (Registreringsjobs) og der kommer en mulighed op med at “marker alle jobs”. Når man holder musen hen over skal den blive mere intens og boxen skal kun være hen over teksten med en passende padding.
-- Boksen “Filvisning” skal benyttes til at vise et preview af, hvad end job man arbejder på. Så fx arbejder man på et billede, skal det indeholde et thumbnail af dette billede, er det en tekst skal man kunne se et thumbnail at teksten osv. Derudover hvis man klikker på det, skal det være muligt at se en forstørret version af billedet.
+- Venstreklik på overskriften (Registreringsjobs) og der kommer en mulighed op med at “marker alle jobs”. Når man holder musen hen over skal den blive mere intens og når den er mere intens, skal den farve ikke ramme venstre side af registrerings job menuen.
+- Man skal kunne tage fat i dette vindue til venstre og så kunne trække den til venstre/højre for at kunne få den til at fylde mindre eller mere på siden. Dette skal også påvirke Tools menuen. Så når jeg trækker, bliver begge ting lige store.
+- Jeg skal kunne rykke rundt på de forskellige jobs placering i listen. Dette skal ikke ændre på jobets ID (eks når jeg rykker job 9 øverst, vil rækkefølgen være 9, 1, 2, …)
+- Når vinduet bliver helt lille så er alle menuer står oven i hinanden. Så skal jeg kunne rykke registeringsjobs menuen op og ned for så jeg kan kontrollere hvor meget den fylder. Dette skal foregå dynamisk med tool menu så hvis tools menuen fx fylder 5% inden man trækker, skal den efter også fylde 5% af den nye størrelse. Til sidst skal man (når vinduet er denne størrelse) ikke kunne manipulere denne menu og tools menuen fra side til side.
+
+**Split screen:**
+
+- Split screen er noget som kun kommer hvis jeg trækker et job fra registeringsjobs over til der hvor skemaet er placeret. Det som så sker er at det eksisterende skema bliver halveret og der åbnes et nyt skema med det job som jeg trak over. dermed laves split screen. Der kan maks laves split screen mellem 2 jobs.
+- Selve menu for registeringsjobs og tool menu skal forblive som det plejer.
+- Når jeg klikker på en af de to jobs skal der være en tynd mørkeblå kant for at signalerer at det er den jeg arbejder på. Dette betyder også at alt funktionalitet med tools menuen og registeringsjobs siden nu kun gælder for dette skema.
+- man skal kunne dynamisk ændre hvilken en af skemaerne der fylder mest ved at hive i midten af dem.
+- hvis der er to skemaer skal begge skemaer have et lille kryds i højre øverste hjørne. Hvis det klikkes skal der gåes tilbage til kun at have det skema på skermen som ikke blev lukket. hvis der kun er et skema skal der ikke være et kryds i hjørnet.
+- lukkes et skema gemmes ændringerne som hvis man skrev i et skema og klikkede på et nyt registeringsjob.
 
 **Tools menu:**
 
@@ -99,7 +112,10 @@ Den hvide header under den blå (som altid er tilstede), skal altid være synlig
 - Der er to størrelser på felter; stor som står på en linje for sig, og lille hvor to står ved siden af hinanden. Hvis de står ved siden af hinanden, skal de have en naturlig sammenhæng og have små værdier (f.eks. start og slut dato) ellers skal feltet være stort.
 - Hvis teksten man skriver i et felt kommer hen til højre side af feltet, skal feltet gøres højere, så der er plads til teksten (ligesom i Titel 5 på image 5\)
 - Der skal tilføjes en dansk stavekontrol som for nu kun tjekker om ordene er stavet forkert og hvis de er tilføjer en rød squickly line nedenunder. hvis man venstreklikker over ordet skal man kunne se nogle forslag på korrekt stavemåde inklusiv en knap til ignorer og en knap til tilføj til ordbog (tilføj til ordbog knappen skal ikke have funktionalitet)
-- De menuer der har en drop down menu skal ikke bruge den indbyggede browser dropdown, men derimod en dropdown ligesom VS Code. Når man begynder at skrive i feltet, ville den finde den bedste match. Stilen skal være det samme som resten af programmet.
+- De menuer der har en drop down menu skal ikke bruge den indbyggede browser dropdown, men derimod en dropdown ligesom VS Code. Når man begynder at skrive i feltet, ville den finde den bedste match. Stilen skal være det samme som resten af programmet. Menuen skal forsvinde når man scroller og tekstfeltet ikke er synlig mere, og genåbne når tekstfeltet bliver synlig igen, medmindre man ikke har cursorerne i feltet mere.
+- Boksen “Filvisning” skal benyttes til at vise et preview af, hvad end job man arbejder på. Så fx arbejder man på et billede, skal det indeholde et thumbnail af dette billede, er det en tekst skal man kunne se et thumbnail at teksten osv. Derudover hvis man klikker på det, skal det være muligt at se en forstørret version af billedet. Hvis det er en tekst, skal den åbne pdf, eller den filtype det er.
+- Boksen “Filvisning” skal kun være der hvis der er en fil at vise. Derudover hvis der er en fil som skal vises skal man kun kunne se filen og ikke nogen grå baggrund eller boks rundt om den.
+- Man skal også kunne klikke på filen for forstørret format og så have en knap ved siden af krydset der åbner filen i nyt vindue. Når den er i et nyt vindue og du klikker på et andet registrerings job ville filen følge det registrerings job man er på automatisk.
 
 
 

@@ -3,14 +3,20 @@
 
 import { INDHOLDSTYPER, EMNER, OPHAVSRETSSTATUS } from './schema.js';
 
-// v2: jobs har nu en fil (billede eller tekst) til "Filvisning".
-const KEY = 'stads-prototype:registreringer:v2';
+// v3: dokument-jobs har en PDF-fil til "Filvisning".
+const KEY = 'stads-prototype:registreringer:v3';
 let cache = null;
 
 try {
     localStorage.removeItem('stads-prototype:registreringer:v1');
+    localStorage.removeItem('stads-prototype:registreringer:v2');
 } catch {
     /* ignorer */
+}
+
+/** Låste registreringer kan kun åbnes af ejeren. */
+export function canOpenRegistration(reg, user) {
+    return !reg.locked || reg.owner === user.id;
 }
 
 export function getRegistrations() {
@@ -174,7 +180,7 @@ function makeJobs(count, { arkivskaber, kind, created, owner }, rand) {
                 ophavsretsstatus: kind === 'foto' ? OPHAVSRETSSTATUS[4] : OPHAVSRETSSTATUS[6],
             },
             // Fotos uden digitaliseret fil vises som en grå boks.
-            file: kind === 'foto' ? null : { type: 'text', name: `${name}.txt`, text: docText(name, arkivskaber, year) },
+            file: kind === 'foto' ? null : { type: 'pdf', name: `${name}.pdf`, text: docText(name, arkivskaber, year) },
         });
     }
     return jobs;

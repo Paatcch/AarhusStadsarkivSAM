@@ -134,19 +134,53 @@ export function combobox(input, options, { label } = {}) {
         return !list.hidden;
     }
 
+    // Listen skjules, mens feltet er rullet ud af syne, og kommer igen når
+    // feltet er synligt – men kun hvis markøren stadig står i feltet.
+    let suspended = false;
+    function fieldVisible() {
+        const scroller = input.closest('.skema-pane');
+        if (!scroller) return true;
+        const r = input.getBoundingClientRect();
+        const s = scroller.getBoundingClientRect();
+        const sticky = scroller.querySelector('.sticky-summary');
+        const top = sticky ? sticky.getBoundingClientRect().bottom : s.top;
+        return r.bottom > top + 4 && r.top < s.bottom - 4;
+    }
+    function onScroll(e) {
+        if (list.contains(e.target)) return;
+        if (document.activeElement !== input) return close();
+        if (isOpen() && !fieldVisible()) {
+            list.hidden = true;
+            wrap.classList.remove('open');
+            suspended = true;
+        } else if (suspended && fieldVisible()) {
+            suspended = false;
+            list.hidden = false;
+            wrap.classList.add('open');
+            place();
+        } else if (isOpen()) {
+            place();
+        }
+    }
+
     function open(all = false) {
         if (input.readOnly || input.disabled) return;
         showAll = all;
+        suspended = false;
         render();
         list.hidden = false;
         wrap.classList.add('open');
         input.setAttribute('aria-expanded', 'true');
+        document.addEventListener('scroll', onScroll, true);
         place();
         list.children[active]?.scrollIntoView({ block: 'nearest' });
     }
 
     function close() {
-        if (!isOpen()) return;
+        const wasActive = isOpen() || suspended;
+        suspended = false;
+        document.removeEventListener('scroll', onScroll, true);
+        if (!wasActive) return;
         list.hidden = true;
         wrap.classList.remove('open', 'up');
         input.setAttribute('aria-expanded', 'false');

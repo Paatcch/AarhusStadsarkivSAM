@@ -433,6 +433,7 @@ export function spellField(textarea) {
     });
     field.render();
     loadSpeller();
+    box.spellRender = () => field.render(); // bruges når værdien sættes udefra
     return box;
 }
 
