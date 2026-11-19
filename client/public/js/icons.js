@@ -11,7 +11,8 @@ export const icons = {
     lock: s('<rect x="6" y="11" width="12" height="9" rx="1.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'),
     lockFilled: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.5 10V8a4.5 4.5 0 0 1 9 0v2h.5A1.5 1.5 0 0 1 18.5 11.5v8A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 7 10zm2 0h5V8a2.5 2.5 0 0 0-5 0z"/></svg>`,
     user: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="4" fill="currentColor"/><path fill="currentColor" d="M8 12h8l1.5 9h-11z"/></svg>`,
-    gear: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6a7.6 7.6 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.7a7.7 7.7 0 0 1 0 2.2l2 1.7-1.7 2.9-2.5-.9a7.6 7.6 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.6 7.6 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.7a7.7 7.7 0 0 1 0-2.2l-2-1.7 1.7-2.9 2.5.9a7.6 7.6 0 0 1 1.9-1.1zM12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/></svg>`,
+    // design-images/Icons/settings_icon.svg (farven arves, så den kan blive mørkere ved hover)
+    gear: `<svg viewBox="0 0 30 30" aria-hidden="true"><path fill="currentColor" d="M12.6282 0C11.8757 0 11.2324 0.507885 11.0879 1.21289L10.5632 3.78515C9.2738 4.25069 8.08155 4.9011 7.03463 5.72168L4.4511 4.87207C3.73944 4.63806 2.95645 4.91903 2.57941 5.54003L0.210669 9.45995C-0.164796 10.0825 -0.0281513 10.8727 0.538974 11.3437L2.61009 13.0635C2.50239 13.6955 2.43213 14.3389 2.43213 15C2.43213 15.6611 2.50239 16.3045 2.61009 16.9365L0.538974 18.6563C-0.0281513 19.1273 -0.164796 19.9175 0.210669 20.54L2.57941 24.46C2.95488 25.0825 3.73944 25.3634 4.4511 25.1309L7.03463 24.2813C8.08122 25.1013 9.27439 25.7495 10.5632 26.2148L11.0879 28.7871C11.2324 29.4921 11.8757 30 12.6282 30H17.3718C18.1243 30 18.7676 29.4921 18.9121 28.7871L19.4368 26.2148C20.7262 25.7493 21.9185 25.0989 22.9654 24.2783L25.5489 25.1279C26.2606 25.3619 27.0435 25.0825 27.4206 24.46L29.7893 20.5371C30.1648 19.9146 30.0282 19.1273 29.461 18.6563L27.3899 16.9365C27.4976 16.3045 27.5679 15.6611 27.5679 15C27.5679 14.3389 27.4976 13.6955 27.3899 13.0635L29.461 11.3437C30.0282 10.8727 30.1648 10.0825 29.7893 9.45995L27.4206 5.54003C27.0451 4.91753 26.2606 4.63662 25.5489 4.86912L22.9654 5.71874C21.9188 4.89867 20.7256 4.25048 19.4368 3.78515L18.9121 1.21289C18.7676 0.507885 18.1243 0 17.3718 0H12.6282ZM15 9.00001C18.4703 9.00001 21.2839 11.6865 21.2839 15C21.2839 18.3135 18.4703 21 15 21C11.5297 21 8.71607 18.3135 8.71607 15C8.71607 11.6865 11.5297 9.00001 15 9.00001Z"/></svg>`,
     logout: s('<path d="M4 12h11"/><path d="M11 8l4 4-4 4"/><path d="M19 5v14"/>'),
     back: s('<path d="M14 4h4.5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/>'),
     save: s('<path d="M5 3.5h11.5l3 3V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v5h8v-5"/><rect x="7" y="13" width="10" height="7.5"/>'),
@@ -35,8 +36,17 @@ export const icons = {
     warning: s('<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/>'),
     dots: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>`,
     plus: s('<path d="M12 5v14M5 12h14"/>'),
-    // Vindue-baseret gui slået til
+    // Vindue baseret gui: "et vindue" (låst) og "flere vinduer" (stablede vinduer)
     window: s('<rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M3 8.5h18"/><path d="M6 6.5h.01M8.5 6.5h.01"/>'),
+    windows: s('<rect x="7.5" y="3" width="13.5" height="11" rx="1.2"/><path d="M7.5 6h13.5"/><path d="M4.5 7.5H3.8A.8.8 0 0 0 3 8.3v11.9a.8.8 0 0 0 .8.8h11.9a.8.8 0 0 0 .8-.8V17"/><path d="M3 11h4.5"/>'),
+    // Skabelon (et skema-layout): gem skabelon / tilføj skabelon
+    template: s('<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 8.5h17M9.5 8.5v12"/>'),
+    templateSave: s('<path d="M13 20.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h14A1.5 1.5 0 0 1 20.5 5v7"/><path d="M3.5 8.5h17M9.5 8.5v12"/><path d="M18 15v6M15 18h6"/>'),
+    pencil: s('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+    trash: s('<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>'),
+    group: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>'),
+    // Lås rulning (Værktøj): to sider med en kæde imellem
+    scrollLock: s('<rect x="3" y="3.5" width="7" height="17" rx="1.2"/><rect x="14" y="3.5" width="7" height="17" rx="1.2"/><path d="M10 10h4M10 14h4"/><path d="M6.5 7.5v4M17.5 7.5v4"/><path d="M5 10l1.5 1.5L8 10M16 10l1.5 1.5L19 10"/>'),
     eye: s('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     eyeOff: s('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/>'),
     copy: s('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.5"/><path d="M15.5 8.5V5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/>'),

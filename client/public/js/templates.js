@@ -55,32 +55,105 @@ export function activeTemplate(userId) {
  */
 export function normalize(tpl) {
     const seen = new Set();
+    const ids = new Set();
+    // Afsnittene (= navigationens titler) kan omdøbes, flyttes, tilføjes og fjernes
     const sections = (tpl.sections || [])
-        .filter(s => SECTIONS.some(x => x.id === s.id))
-        .map(s => ({
-            id: s.id,
-            title: String(s.title || SECTIONS.find(x => x.id === s.id).title).trim() || SECTIONS.find(x => x.id === s.id).title,
-            fields: (s.fields || [])
-                .filter(f => FIELD_BY_KEY.has(f.key) && !seen.has(f.key) && seen.add(f.key))
-                .map(f => ({ key: f.key, hidden: !!f.hidden && !FIELD_BY_KEY.get(f.key).required })),
-        }));
+        .filter(s => s && s.id && !ids.has(s.id) && ids.add(s.id))
+        .map(s => {
+            const std = SECTIONS.find(x => x.id === s.id);
+            return {
+                id: String(s.id),
+                title: String(s.title ?? '').trim() || std?.title || 'Afsnit',
+                fields: (s.fields || [])
+                    .filter(f => FIELD_BY_KEY.has(f.key) && !seen.has(f.key) && seen.add(f.key))
+                    .map(f => ({ key: f.key, hidden: !!f.hidden && !FIELD_BY_KEY.get(f.key).required })),
+            };
+        });
+    if (!sections.length) sections.push({ id: SECTIONS[0].id, title: SECTIONS[0].title, fields: [] });
+    // Felter der mangler (fx nye felter), sættes ind i deres oprindelige afsnit – eller det første
     for (const s of SECTIONS) {
-        let sec = sections.find(x => x.id === s.id);
-        if (!sec) {
-            sec = { id: s.id, title: s.title, fields: [] };
-            sections.push(sec);
-        }
+        const sec = sections.find(x => x.id === s.id) || sections[0];
         for (const f of s.fields) if (!seen.has(f.key)) sec.fields.push({ key: f.key, hidden: false });
     }
     return { id: tpl.id, name: tpl.name || 'Skabelon', builtin: !!tpl.builtin, sections };
 }
 
-/** Afsnit klar til skemaet: [{ id, title, fields: [feltdefinition + hidden] }] */
-export function resolveSections(tpl) {
+/** Nyt (tomt) afsnit til en skabelon. */
+export function newSection(title = 'Nyt afsnit') {
+    return { id: `sec-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, title, fields: [] };
+}
+
+/** Skabelonen med dette id (eller den aktive / standard). */
+export function templateById(userId, id) {
+    const s = loadTemplates(userId);
+    return s.templates.find(t => t.id === id) || s.templates.find(t => t.id === s.active) || s.templates[0];
+}
+
+/** Gem en ny skabelon ud fra en eksisterende og et sæt skjulte felter ("Gem skabelon" i skemaet). */
+export function addTemplate(userId, { name, base, hidden }) {
+    const state = loadTemplates(userId);
+    const b = normalize(base || standardTemplate());
+    const tpl = normalize({
+        ...structuredClone(b),
+        id: `tpl-${Date.now().toString(36)}`,
+        name,
+        builtin: false,
+        sections: b.sections.map(s => ({ ...s, fields: s.fields.map(f => ({ key: f.key, hidden: hidden.has(f.key) })) })),
+    });
+    state.templates.push(tpl);
+    saveTemplates(userId, state);
+    return tpl;
+}
+
+export function deleteTemplate(userId, id) {
+    const state = loadTemplates(userId);
+    const tpl = state.templates.find(t => t.id === id);
+    if (!tpl || tpl.builtin) return false;
+    state.templates = state.templates.filter(t => t.id !== id);
+    if (state.active === id) state.active = STANDARD_ID;
+    saveTemplates(userId, state);
+    return true;
+}
+
+export function hiddenKeys(tpl) {
+    return new Set(normalize(tpl).sections.flatMap(s => s.fields.filter(f => f.hidden).map(f => f.key)));
+}
+
+// ---------------------------------------------------------------- Skjulte felter pr. registreringsskema
+// Brugeren kan skjule felter direkte i skemaet (de tre prikker › Skjul felt) og
+// lægge en skabelon på. Det huskes pr. bruger og registrering i browseren.
+const layoutKey = (userId, regKey) => `stads-prototype:layout:${userId}:${regKey}`;
+
+export function loadLayout(userId, regKey) {
+    try {
+        const v = JSON.parse(localStorage.getItem(layoutKey(userId, regKey)));
+        if (v && Array.isArray(v.hidden)) return { templateId: v.templateId || null, hidden: new Set(v.hidden) };
+    } catch {
+        /* ignorer */
+    }
+    return null;
+}
+
+export function saveLayout(userId, regKey, layout) {
+    try {
+        localStorage.setItem(layoutKey(userId, regKey), JSON.stringify({ templateId: layout.templateId, hidden: [...layout.hidden] }));
+    } catch {
+        /* ignorer */
+    }
+}
+
+/**
+ * Afsnit klar til skemaet: [{ id, title, fields: [feltdefinition + hidden] }]
+ * hidden (valgfri): de skjulte felter i stedet for skabelonens egne.
+ */
+export function resolveSections(tpl, hidden = null) {
     return normalize(tpl).sections.map(s => ({
         id: s.id,
         title: s.title,
-        fields: s.fields.map(f => ({ ...FIELD_BY_KEY.get(f.key), hidden: f.hidden })),
+        fields: s.fields.map(f => {
+            const def = FIELD_BY_KEY.get(f.key);
+            return { ...def, hidden: hidden ? hidden.has(f.key) && !def.required : f.hidden };
+        }),
     }));
 }
 

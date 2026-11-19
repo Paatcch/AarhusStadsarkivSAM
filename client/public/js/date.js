@@ -59,6 +59,14 @@ export function dateBounds(iso) {
     return [`${y}-01-01`, `${y}-12-31`];
 }
 
+/** true hvis (den interne) dato ligger efter dags dato – fx "2099" eller "31-12-2030". */
+export function isFutureDate(iso) {
+    const m = String(iso ?? '').match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
+    if (!m) return false;
+    const first = new Date(Number(m[1]), m[2] ? Number(m[2]) - 1 : 0, m[3] ? Number(m[3]) : 1);
+    return first > new Date();
+}
+
 /** true hvis startdatoen ligger efter slutdatoen (begge skal være gyldige). */
 export function startAfterEnd(start, end) {
     if (!start || !end || validateDate(start) || validateDate(end)) return false;

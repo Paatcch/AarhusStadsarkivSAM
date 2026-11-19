@@ -24,10 +24,12 @@ let uid = 0;
 const SEP = ' / ';
 const fold = s => s.toLocaleLowerCase('da');
 
-export function categoryDrop(hidden, groups, { id, label, placeholder = '' } = {}) {
+export function categoryDrop(hidden, groups, { id, label, placeholder = '', onFinal = null } = {}) {
     const listId = `cat-${++uid}`;
     const parents = groups.map(([p, c = []]) => ({ text: p, parent: p, children: c }));
     const byParent = new Map(parents.map(p => [fold(p.text), p]));
+    // De eneste tilladte værdier (Fejlhåndtering i SPEC.md): "Kategori" og "Kategori / Underkategori"
+    const valid = new Map(parents.flatMap(p => [[fold(p.text), p.text], ...p.children.map(c => [fold(p.text + SEP + c), p.text + SEP + c])]));
 
     const input = h('input', {
         type: 'text',
@@ -42,7 +44,14 @@ export function categoryDrop(hidden, groups, { id, label, placeholder = '' } = {
     if (id) input.id = id;
     const ghost = h('span', { class: 'cat-ghost', 'aria-hidden': 'true', hidden: true }, '…');
     const menu = h('div', { class: 'cat-menu', id: listId, role: 'listbox', 'aria-label': label || 'Valgmuligheder', hidden: true });
-    const wrap = h('div', { class: 'cat' }, input, ghost, menu, hidden);
+    const msg = h('div', { class: 'pick-msg', role: 'alert' });
+    const wrap = h('div', { class: 'cat' }, input, ghost, menu, hidden, msg);
+    let msgTimer = 0;
+    function showMsg(text) {
+        msg.textContent = text;
+        clearTimeout(msgTimer);
+        if (text) msgTimer = setTimeout(() => (msg.textContent = ''), 5000);
+    }
 
     let items = []; // [{ text, value, parent, final }]
     let active = -1;
@@ -223,12 +232,14 @@ export function categoryDrop(hidden, groups, { id, label, placeholder = '' } = {
         if (!x) return;
         mixed = false;
         browsing = false;
+        showMsg('');
         input.placeholder = placeholder;
         wrap.classList.remove('mixed');
         if (x.final) {
             input.value = x.value; // "Overkategori / Underkategori" (image 10)
             commit();
             close();
+            onFinal?.(x.value);
         } else {
             input.value = x.value + SEP; // "Overkategori / …" (image 9) – vælg nu underkategorien
             commit();
@@ -258,21 +269,33 @@ export function categoryDrop(hidden, groups, { id, label, placeholder = '' } = {
         browsing = true;
         open();
     });
+    // Når feltet forlades, gemmes kun en præcis valgmulighed (eller et tomt felt).
+    // Fritekst bruges kun til at søge i listen; ellers sættes feltet tilbage.
+    function settle() {
+        const text = stored(input.value); // "Overkategori / " uden underkategori = overkategorien
+        if (!text) {
+            if (mixed) return wrap.render(true);
+            input.value = '';
+            return commit();
+        }
+        const hit = valid.get(fold(text.replace(/\s*\/\s*/g, SEP)));
+        if (hit) {
+            input.value = hit;
+            mixed = false;
+            wrap.classList.remove('mixed');
+            return commit();
+        }
+        showMsg(`“${text}” er ikke en af mulighederne. Vælg en værdi fra listen.`);
+        wrap.render(mixed);
+    }
     input.addEventListener('blur', () => {
         close();
-        // "Overkategori / " uden underkategori gemmes som overkategorien
-        if (/\/\s*$/.test(input.value)) input.value = stored(input.value);
-        commit();
+        settle();
         updateGhost();
     });
     input.addEventListener('input', () => {
         browsing = false;
-        if (mixed) {
-            mixed = false;
-            input.placeholder = placeholder;
-            wrap.classList.remove('mixed');
-        }
-        commit();
+        showMsg('');
         if (document.activeElement === input) open();
         updateGhost();
     });

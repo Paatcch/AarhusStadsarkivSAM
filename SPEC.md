@@ -11,7 +11,7 @@ This page should have three tabs that display the following:
 - all registrations that are finished and awaiting proofreading. This tab should be called “Korrektur”
 
 Registration-jobs are displayed in the following format:
-Title \| Date of creation \| ID \| Owner \| “antal registeringer” \| Locked-status
+Title \| Date of creation \| ID \| Owner \| “antal” \| Locked-status
 This format is also used in the header above the registrations
 The registrations are displayed in a table-like format, as shown in the images
 
@@ -54,7 +54,7 @@ When clicked the design should adhere to image 2 displaying the box showing the 
 
 - Name: for now just a dummy data Name “Christian Jensen Kallensen”
 - ID: ID is always the first letter of each Name the user has. for example, for Christian Jensen Kallesen the ID would be CJK.
-- button 1 is the settings button. When the user hovers over it should give it a darker hue (same as for the header)
+- button 1 is the settings button. It should use the settings\_icon svg file from the folder Icons. When the user hovers over it should give it a darker hue (same as for the header)
 - button 2 is the log out button, should also not have any functionality other than a hover like button 1 and that the text should turn white as well when hover
 
 ### Settings
@@ -62,7 +62,21 @@ When clicked the design should adhere to image 2 displaying the box showing the 
 The settings tab should have features like:
 
 - View your name. however not able to change unless your admin
-- edit templates: Templates are the order of the ‘registreringsskema’ so you should be able to change the order of the fields and the navigation titles and order. you should also be able to hide and unhide fields that are not required. the user should also be able to save different templates.
+- edit templates: Templates are the order of the ‘registreringsskema’ so you should be able to change the order of the fields and the navigation titles and order also you should be able to change the amount of navigation titles which will also shown in the navigation menu. you should also be able to hide and unhide fields that are not required. the user should also be able to save different templates.
+
+### Templates
+
+Users are able to use templates in the way describe in this section as well as the way it is described in the section “Settings”
+
+Users should be able to hide fields that they don't need. This is done by pressing the three dots to the right of the field, which shows an option called “skjul felt”. Users are not able to hide required fields. Users are able to bring back fields that they have hidden by clicking a "plus" icon, which is placed in the top toolbar to the right of the "save" icon. The fields that appear when clicking this icon are grouped in their initial groups. If the user hides a field which has text in it, the text is saved. Hiding a field should not delete it, it should just not show it. When a field is added back in, it has the same text/values that it had when it was hidden
+
+### **Saving templates**
+
+Users can save templates based on what fields they have hidden. Two buttons are added to the toolbar which also has the "save" icon, one with the text "Save Template" and the with the text "Add Template". **Save Template** This button saves the current layout of fields, meaning which fields are hidden. The user is prompted to name the template, and it is then moved to a dropdown menu under the *Add Template* button. **Add Template** Adding a template to a registreringsskema hides the fields specified by the template.
+
+#### **Generally about templates**
+
+Saved templates are usable between registreringsskemaer. If a user makes a template, they can apply it to any registreringsskema. Templates are saved locally. The user should be able to delete templates in the drop-down menu under **Add Template**
 
 ## Registrerings sedler
 
@@ -90,18 +104,21 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 - I søgefeltet kan man fritekstsøge efter navnet (eksempel navn på registrering) eller ID’et.
 - Der kan være valgt flere registeringsjob på samme tid. Denne funktion fungerer ved at når man bare trykker, vælger man kun en ad gangen. Hvis man så holder ctrl nede, kan man vælge flere på samme tid. Har man markeret et job og man så holder shift nede mens man trykker på et job længere nede, markeres alle jobs mellem de to jobs.
 - Hvis flere registeringer er valgt, er ét skema synligt til venstre. Hvis et felt er ens i alle registreringer som er valgt (f.eks. hvis startdatoerne er ens) skal denne værdi blive stående i feltet. Hvis de er forskellige, skal der stå “forskellig …” i feltet denne tekst skal have en meget lysegrå tekst farve uden at være for ulæselig.
-- Venstreklik på overskriften (Registreringer) og der kommer en mulighed op med at “marker alle jobs” og fjern markering fra alle jobs (denne mulighed skal kun være tilgængelig hvis der er mindst 1 markeret ellers skal den bare være makeret grå). Når man holder musen hen over skal den blive mere intens og når den er mere intens, skal den farve ikke ramme venstre side af registrerings job menuen.
+- Venstreklik på overskriften (Registreringer) og der kommer en mulighed op med at “marker alle registreringer” og “fjern markering fra alle registeringer” (denne mulighed skal kun være tilgængelig hvis der er mindst 1 markeret ellers skal den bare være makeret grå). Når man holder musen hen over skal den blive mere intens og når den er mere intens, skal den farve ikke ramme venstre side af registrerings job menuen.
 - Man skal kunne tage fat i dette vindue til venstre og så kunne trække den til venstre/højre for at kunne få den til at fylde mindre eller mere på siden. Dette skal også påvirke Tools menuen. Så når jeg trækker, bliver begge ting lige store.
-- Jeg skal kunne rykke rundt på de forskellige registreringers placering i listen. Dette skal ikke ændre på registreringens ID (Eksempel: når jeg rykker registrering 9 øverst, vil rækkefølgen være 9, 1, 2, …)
+- Jeg skal kunne rykke rundt på de forskellige registreringers placering i listen. Dette skal ikke ændre på registreringens ID (Eksempel: når jeg rykker registrering 9 øverst, vil rækkefølgen være 9, 1, 2, …).
 - Når vinduet bliver helt småt, så alle menuer står oven i hinanden, så skal jeg kunne rykke registreringsvinduet op og ned for så jeg kan kontrollere hvor meget den fylder. Dette skal foregå dynamisk med tool menu så hvis tools menuen fx fylder 5% inden man trækker, skal den efter også fylde 5% af den nye størrelse. Til sidst skal man (når vinduet er denne størrelse) ikke kunne manipulere denne menu og tools menuen fra side til side.
 - Oppe ved siden af headeren i denne menu skal der være et plus som kan trykkes til at tilføje et nyt registreringsskema. Trykkes denne knap tilføjes et nyt skema som man først skal navngive, hvortil skemaet så kommer op.
 - man skal kunne højreklikke hvert registreringsskema hvortil mulighederne “slet registrering" og "dupliker registrering" skal komme op. (dette skal også virke hvis man har markeret flere)
   - Dupliker registrering: Denne funktionalitet duplikerer alt i den valgte registrering og opretter en ny registrering med den duplikerede data.
   - slet registrering: denne funktionalitet skal slette den valgte registrering.
+- Alle ændringer i denne menu skal kunne fortrydes både med ctrl z og fortryd knappen. Hertil skal man også benytte redo pilen eller ctrl y.
+- Slettes en registrering og man så benytter ctrl z skal den slettede registrering bliver gendannet. Benyttes redo eller ctrl y skal registreringen slettes igen uden pop op.
 
 **Split screen:**
 
 - Split screen er noget som kun kommer hvis jeg trækker en registrering fra registeringsvinduet over til der hvor skemaet er placeret. Det som så sker er at det eksisterende skema bliver halveret og der åbnes et nyt skema med den registrering som jeg trak over. Dermed laves split screen. Der kan maks laves split screen mellem 2 skemaer.
+- Musemarkøren skal være normal indtil man begynder at trække en registrering rundt (både til at ændre på rækkefølgen og til at lave split screen), så bliver den til markøren som holder fast i noget.
 - Selve registreringsvinduet og tool menu skal forblive som det plejer.
 - Når jeg klikker på en af de to skemaer, skal der være en tynd mørkeblå kant for at signalere at det er den jeg arbejder på. Dette betyder også at alt funktionalitet med tools menuen og registreringsvinduet nu kun gælder for dette skema.
 - man skal kunne dynamisk ændre hvilken en af skemaerne der fylder mest ved at hive i midten af dem.
@@ -112,7 +129,7 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 
 - På billede 5 er Navigation valgt og den er derfor mørkeblå. Hvis en af de andre tools bliver valgt, skal den blive blå og resten være hvide.
 - Hvis man går ind på en af de andre tools, er indholdet blankt, men tool-titlen skal stadig blive blå (valgt).
-- Tools menuen skal kunne trækkes op eller ned, så den fylder mindre eller mere.
+- Tools menuen skal kunne trækkes op eller ned, så den fylder mindre eller mere. Når vinduets bredde ændrer sig, skal overskrifterne for hvert tool dynamisk ændre størrelse. Tekststørrelsen skal være den samme, men boksen rundt om kan ændre størrelse. Hvis der ikke er plads til alle, bliver tool’en længst til højre fjernet og kan i stedet vælges under burger menuen. Hvis der bliver så meget ekstra plads at en af toolsne i bruger menuen kan være i headeren, skal den rykkes derhen og fjernes fra burger menuen. Burgermenuen skal altid være synlig, så vinduet kan ikke blive smallere end den.
 - Forneden er der de tabs vi har med deres funktionalitet (hvis blank efterlad uden funktionalitet)
 - Navigation tab:
   - Her kan brugeren trykke på titlerne (Beskrivelse, Omhandler, Administration, Rettigheder), og så hopper registreringsskemaet hen til det afsnit.
@@ -128,7 +145,7 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
   - Når man klikker på boksen, skal musemarkøren være længst til venstre når kassen er tom.
   - Når man skal skrive med bold, italic, underline skal man kunne bruge et shortcut og ikonet skal indikere at den er aktiveret / deaktiveret
   - Man kan også tilføje noter til specifikke felter i skemaet. Hvis man trykker på de tre prikker på et felt og vælger “Tilføj Note”, skal man dirigeres over i “Noter” vinduet, hvor man kan begynde at skrive noten med det samme.
-  - Hvis der er en note til et specifikt felt, tilføjes et rødt clips ikon ligesom på image 7 under design-images. SVG filen til dette ikon er under “Icons” mappen og hedder “clip\_icon\_half”
+  - Hvis der er en note til et specifikt felt, tilføjes et rødt clips ikon ligesom på image 7 under design-images. SVG filen til dette ikon er under “Icons” mappen og hedder “clip\_icon\_half”. klipset skal sidde således den flade side som peger nedad rammer toppen af feltet perfekt.
   - Hvis der er flere noter tilknyttet det samme felt, sidder flere clips ikoner fast på feltet. Dette kan også ses på image 7\.
   - Hvis man trykker på et clip ikon som sidder fast på et felt, skal “noter” åbne op og vinduet rullet ned til den tilknyttede note, så den kan ses.
   - I registeringsvinduet skal der vises én (uanset om der er flere noter tilknyttet det skema) clips ikon (SVG filen hedder clip\_icon\_whole) på højre side, som vist på image 7\.
@@ -136,20 +153,36 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
   - Add a tool that unhides all the hidden fields if the user had any hidden in the template they are using the tool. should be a simple eye icon and a eye icon with a line over when they are hidden.
   - Add a tool that does the following: when you press it, it enables copying so you press the fields in the schema you want to copy. the selected fields are marked with a blue line around. then you also select the schemas in the registreringsvindue then press the tool again to paste the selected fields in the selected schemas.
     - The copy feature is also available if the user presses and holds ctrl and then select fields then releases ctrl and select the schemas and press ctrl \+ v to copy the selected fields in the selected schemas
+  - add a tool that when in fixed view you can lock the scroll when you scroll in one split view it scrolls the same so that they align with eachother. this tool should be a icon with a scroll lock text.
 - Opret entitet tab:
-  - Denne tab skal have en drop down menu der vælger hvilket punkt der skal oprettes entitet fx. person, organisation, stedangivelse. mm (tjek sam-guide for hvilke felter der har disse entiteter). Så skal der være et tekstfelt hvor du kan skrive i navnet på den nye entitet. hvorefter man klikker på en knap “opret entitet” med en lille checkmark der siger den var oprettet succesfull.
+  - Denne tab skal have en drop down menu der vælger hvilket punkt der skal oprettes entitet fx. person, organisation, stedangivelse. mm (tjek sam-guide for hvilke felter der har disse entiteter).
+  - Så skal der være et tekstfelt hvor du kan skrive navnet på den nye entitet.
+  - Man skal også kunne tilføje alias til en entitet. Et firma TestFirmaCorp kan f.eks. have et alias TestFirma, hvis de tidligere har heddet det. Der behøver ikke at være alias, for at oprette entiteten
+  - Man kan klikke på en “opret entitet” knap, som viser en lille checkmark der siger den var oprettet successful og forsvinde igen efter 6 sekunder. Hvis man ikke har udfyldt de nødvendige felter, får man en lille fejlmeddelelse om at man skal udfylde de manglende felter.
+  - Når en entitet er oprettet, er den tilgængelig på tværs af brugere og på tværs af hele systemet.
 - Grupper tab:
+  - I denne tab skal det være muligt at gruppere skemaer i regisrerings menuen. Den skal have et “+” knap til at oprette en gruppe hvorefter man indtaser et navn derefter kan man vælge de skemaer der skal ind i gruppen. Når man klikker væk fra gruppen gemmer den automatisk. Hvis man klikker på guppen markere den alle de skemaer i gruppen. Hvis man har valgt flere felter til kopiering og derefter trykker på en gruppe ville den kopiere alle de felter ind på den gruppe. Man skal kunne redigere i gruppen ved at trykke på en blyant for at redigere skemaer i gruppen. dobbelt klik på gruppen for at redigere navn.
+    - Hvis man markere flere skemaer og derefter trykker ctrl \+ g eller venstreklikker på en af skemaerne i registrerings menuen ville der være en yderlig mulighed for at gruppere. hvis en af disse måder bliver brugt ville den automatisk åbne gruppe menuen så man kan navngive den.
 - Hjælp tab:
 
-### Fejlhåndtering
+### Error handling
 
 Some actions are not allowed and should be handled in different ways
 
+#### Dates
+
 - in fields relating to dates, only numbers should be allowed, no letters. This is handled by only allowing the user to write numbers, trying to input a letter or special character has no effect
-- in the start- and slut dato fields, the start date should always be before the ending date. if the user does this, a pop-up is displayed with the message : “Startdato skal være før slutdato”. A warning-icon, found in the folder /icons/
+- in the start- and slut dato fields, the start date should always be before the ending date. if the user does this, a pop-up is displayed with the message : “Startdato skal være før slutdato”. A warning-icon can be found in the folder /icons/warning-icon.svg
+- No dates after the current date, same handling as for start- and ending dates
+-
+
+#### Other
+
+- For fields where the user picks an option from a drop-down menu, the stated options in the dropdown menu are the only allowed entries. The user can type in free-text to search the menu, but only the exact options are allowed.
+-
 
 **Vindue baseret gui**
-Tilføj en funktionsknap oppe i top bjælken hvor gem, tilbage, undo osv. er placeret. Denne knap skal være en knap der kan sættes på lås eller vindue. Når man hover over skal det sige enten “åben vindue baseret gui” eller “lås vindue baseret gui”. Trykkes knappen skifter den fra lås og grå til vindue og mørke blå.
+Tilføj en funktionsknap oppe i top bjælken hvor gem, tilbage, undo osv. er placeret. Denne knap skal sættes over til venstre på baren på venstre side af undo knappen. Denne knap skal være en knap der kan sættes på “et vindue” eller “flere vinduer”. Dette betyder at “et vindue” skal være et ikon af et vindue, og "flere vinduer” skal være et ikon af flere stacked vinduer. Når man hover over skal det sige enten “åben vindue baseret gui” eller “lås vindue baseret gui”. Trykkes knappen skifter ikonet.
 
 - Denne funktionalitet skal kun fungere hvis knappen er blevet aktiveret.
 - Hvis aktiv:
@@ -160,19 +193,22 @@ Tilføj en funktionsknap oppe i top bjælken hvor gem, tilbage, undo osv. er pla
   - Man skal kunne trække registreringsskemaer ud fra registrerings vinduet som så bliver til deres egne små vinduer.
   - Man skal kunne lukke de enkelte skemaer igen med et kryds i øverste hjørne (dette skal se ud som ved split screen)
   - Man skal ikke have mulighed for at lukke Tools menu eller registrerings vindue
+  - Man skal også kunne trække de individuelle tools ud fra tools menuen. Hvis man trækker to tools oven på hinanden igen skal de merges ind i den samme menu. Det sidste tool som ikke er trukket ud af den originale menu vil forblive og kan ikke trækkes ud.
+  - Rezising af disse vinduer skal kunne ske i alle hjørner og alle kanter.
+  - Hvis browservinduet gøres mindre, skal resten af vinduerne justeres så man stadig kan se/rykke på alt.
   - Slås vindues baseret gui fra, sker følgende.
     - Alle ændringer gemmes på de åbne skemaer.
     - Det sidst ændrede skema bliver hoved skemaet som er valgt.
     - Alle menuer finder deres oprindelige plads igen.
     - split screen bliver igen en mulig funktionalitet.
 
-- Gøres skærmen for lille skal indstillingerne sættes til hvis vindues baseret gui var slået fra.
+- Gøres browservinduet for lille skal indstillingerne sættes til hvis vindues baseret gui var slået fra.
 
 **Header:**
 Den hvide header under den blå (som altid er tilstede), skal altid være synlig inde på registeringsskemasiden.
 
-- At trykke på det 1\. ikon (længst til venstre) lukker registreringsskema siden og åbner “Aktuelle Jobs” siden. Hvis skemaet ikke er gemt kommer et pop-up op (i samme designstil som resten af billederne i DesignImages), som spørger brugeren om de vil gemme. (den skal inkludere en knap “se detaljer” som viser hvilke registrerings job og felter bliver ændret. hvad det var før og hvad det er efter)
-- At trykke på det 2\. ikon gemmer registreringen og alle dens tilhørende skemaer.
+- At trykke på det 1\. ikon (længst til venstre) lukker registreringsskema siden og åbner “Aktuelle Jobs” siden. Hvis skemaet ikke er gemt kommer et pop-up op (i samme designstil som resten af billederne i DesignImages) hvor der står “Ikke gemte ændringer i registreringen. Hvis du lukker uden at gemme, går ændringerne tabt.” med et efterfølgende understreget “se detaljer”. Hvis man trykker på “se detaljer” vises hvilke registreringer og felter der er blevet ændret (hvad det var før og hvad det er efter). Neden under teksten er tre knapper: “Luk uden at gemme”, “Annuller” og “Gem”. Gem skal være mørkeblå og resten skal være hvide.
+- At trykke på det 2\. ikon gemmer registreringen og alle dens tilhørende skemaer. Hvis man har trykket på fortryd indtil der ikke er mere skal gem knappen vise alt er gemt da der ikke er sket nogen ændringer. Det samme gælder hvis man redigere et tomt felt og sletter det igen er der ikke sket nogen ændringer skal gem knappen vise alt er gemt
 - At trykke på det 3\. ikon gør ikke noget
 - Det 4\. ikon med et forstørrelsesglas og teksten “Find fejl” skal ikke bruges
 - At trykke på det 5\. ikon laver en undo på det nuværende registreringsskema i felterne (ctrl \+ z) skal være shore cuttet for at undo
@@ -180,7 +216,7 @@ Den hvide header under den blå (som altid er tilstede), skal altid være synlig
 
 Menu for registrerings job
 
-- Der skal være 1 undo og redo knap mere i headeren over registrerings job listen den skal ligne op med registrerignsjob menuen og adskilt fra de andre med en streg denne menu skal også være hvid baggrund som resten af headeren. den skal undo rækkefølge ændringer brugeren har lavet i registrerings job listen. redo knappen her skal altid være synlig men indikere at den ikke kan bruges hvis der ikke er noget at redo.
+- Der skal være en fed streg  som adskiller denne menu skal også være hvid baggrund som resten af headeren.
 - tilføj en sorter knap det skal give mulighed for at sortere registrerings job efter:
   - navn stigende
   - navn faldene
@@ -196,6 +232,7 @@ Menu for registrerings job
 - Her kan brugeren indtaste værdier i felterne.
 - Alle felter skal have 3 prikker i højre side af feltet der åbner en menu
   - En knap til at tilføj note til felt som åbner note menuen i tools menuen hvorefter der kan skrives
+- Alle felter skal have et tool tip der beskriver kort hvad feltet skal have i sig. dette tooltip skal dukke op under feltet hvis man holder musen hen over i 2 sekunder og forsvinde igen når musen fjernes. Tool Tippet skal være en mørkegrå boks
 - Hvis feltet er obligatorisk er kanten rød
 - Når der er skrevet i et obligatorisk felt, skal kanten blive den samme grå som de “ikke-obligatoriske”.
 - Skemaet er opdelt i afsnit (Beskrivelse, Omhandler, Administration, Rettigheder), som visuelt er opdelt med et fade, som vises over afsnitsoverskriften “Omhandler”.
@@ -215,6 +252,10 @@ Menu for registrerings job
 - Man skal også kunne klikke på filen for forstørret format og så have en knap ved siden af krydset der åbner filen i nyt vindue. Når den er i et nyt vindue og du klikker på et andet registrerings job ville filen følge det registrerings job man er på automatisk.
 - Start og slut dato skal begge følge denne opsætning.
   - Det skal være et felt, hvor man skriver “dag-måned-år” i feltet.
+- Felterne “Emne” og alle felter under i “Omhandler” skal kunne have flere indtastninger i ét felt. Hver indtastning/kategori bliver omringet af sin egen grå boks, og der er et plus til højre for det. Et eksempel kan ses i image 11
+- Alle felter med entiteter skal vise en dropdown med alle mulige entiteter for det felt inklusiv dem som bliver oprettet.
+- Når man skriver i felter der skal have entiteter, skal der også komme en 5 felters lang dropdown menu med forslag til entitet, basseret på hvad brugeren allerede har skrevet i feltet. Hvis brugeren tidligere har brugt en entitet i registreringen, skal disse priorities (men kun vises hvis bogstaverne brugeren har skrevet matcher entitetens navn eller alias)
+- Hvis man skriver en entitet i et felt, og man skriver et alias, skal der komme en lille besked med “mente du …?”, med dens entitets navn.
 
 
 
@@ -248,4 +289,3 @@ In order to set up the server we will be using Gradle and Java where you should 
   - Startdato / slutdato \= Datering
 
 - look in the top header that is shown on all pages where “Aktuelle jobs”, “Registeringssedler”, “Meta data” & “Admin panel” are placed. Here you should remove “Meta data” & “Admin panel”.
-  

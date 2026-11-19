@@ -15,7 +15,7 @@ const COLUMNS = [
     { key: 'created', label: 'Oprettet' },
     { key: 'id', label: 'ID' },
     { key: 'owner', label: 'Ejer' },
-    { key: 'jobs', label: 'Antal registreringer', short: 'Antal' },
+    { key: 'jobs', label: 'Antal' },
     { key: 'locked', label: 'Låst', icon: true },
 ];
 

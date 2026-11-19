@@ -44,7 +44,13 @@ export function fuzzyScore(query, text) {
     return { score: score - t.length * 0.1, hits };
 }
 
-export function combobox(input, options, { label } = {}) {
+/**
+ * hidden (valgfri): skjult <input>, som bærer den gemte værdi. Så er feltet
+ * "strengt" (Fejlhåndtering i SPEC.md): man kan skrive for at søge i listen,
+ * men kun de præcise valgmuligheder kan gemmes. Skrives der noget andet, sættes
+ * feltet tilbage til den gemte værdi, når man forlader det.
+ */
+export function combobox(input, options, { label, hidden = null, placeholder = '' } = {}) {
     const id = `combo-${++uid}`;
     const list = h('ul', { class: 'combo-list', id, role: 'listbox', hidden: true, 'aria-label': label || 'Valgmuligheder' });
     const toggle = h('button', {
@@ -54,7 +60,46 @@ export function combobox(input, options, { label } = {}) {
         'aria-label': 'Vis valgmuligheder',
         html: icons.chevronDown,
     });
-    const wrap = h('div', { class: 'combo' }, input, toggle, list);
+    const msg = h('div', { class: 'pick-msg', role: 'alert' });
+    const wrap = h('div', { class: 'combo' }, input, toggle, list, hidden, msg);
+
+    // ---------------------------------------------------------------- Streng værdi
+    const exact = text => options.find(o => fold(o) === fold(text.trim()));
+    let msgTimer = 0;
+    function showMsg(text) {
+        msg.textContent = text;
+        clearTimeout(msgTimer);
+        if (text) msgTimer = setTimeout(() => (msg.textContent = ''), 5000);
+    }
+    function commit(value) {
+        if (!hidden) return;
+        input.value = value;
+        if (hidden.value === value) return;
+        hidden.value = value;
+        hidden.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    /** Når feltet forlades: kun en præcis valgmulighed (eller tomt) gemmes. */
+    function settle() {
+        if (!hidden) return;
+        const text = input.value.trim();
+        const mixed = wrap.classList.contains('mixed');
+        if (!text) return mixed ? undefined : commit(''); // "forskellig …" bevares, hvis man ikke har valgt noget
+        const hit = exact(text);
+        if (hit) {
+            wrap.classList.remove('mixed');
+            return commit(hit);
+        }
+        showMsg(`“${text}” er ikke en af mulighederne. Vælg en værdi fra listen.`);
+        wrap.render?.(wrap.classList.contains('mixed'));
+    }
+    if (hidden) {
+        wrap.render = (isMixed = false) => {
+            input.value = isMixed ? '' : hidden.value;
+            input.placeholder = isMixed ? 'forskellig …' : placeholder;
+            wrap.classList.toggle('mixed', isMixed);
+        };
+        wrap.render(false);
+    }
 
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-autocomplete', 'list');
@@ -201,6 +246,13 @@ export function combobox(input, options, { label } = {}) {
     function pick(i) {
         const x = items[i];
         if (!x) return;
+        showMsg('');
+        if (hidden) {
+            wrap.classList.remove('mixed');
+            commit(x.text);
+            close();
+            return;
+        }
         input.value = x.text;
         close();
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -208,10 +260,14 @@ export function combobox(input, options, { label } = {}) {
     }
 
     input.addEventListener('input', () => {
+        showMsg('');
         if (document.activeElement === input) open(false);
     });
     input.addEventListener('click', () => (isOpen() ? null : open(true)));
-    input.addEventListener('blur', close);
+    input.addEventListener('blur', () => {
+        close();
+        settle();
+    });
     input.addEventListener('keydown', e => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();

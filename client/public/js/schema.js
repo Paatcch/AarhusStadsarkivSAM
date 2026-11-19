@@ -98,24 +98,64 @@ export const AFTALESTATUS = ['Må vises online', 'Må kun vises på læsesal', '
 
 export const JURIDISKE = ['Ingen begrænsninger', 'Personfølsomt – adgang mod dispensation i 75 år', 'Ikke vurderet'];
 
+// Kort beskrivelse af hvert felt (tooltip når musen holdes over feltet i 2 sekunder)
+const HELP = {
+    samling: 'Den samling materialet indgår i, fx en billedsamling. Vælg en eksisterende samling.',
+    serie: 'Serien inden for samlingen, som materialet hører til.',
+    samlingstag: 'Kort mærke, der samler materiale fra samlingen, så det kan findes sammen.',
+    indholdstype: 'Hvilken type materiale det er, fx billeder, manuskripter eller kort.',
+    arkivskaber: 'Personen eller organisationen, der har skabt eller samlet arkivet.',
+    kreativSkaber: 'Den der har skabt selve værket, fx fotografen, tegneren eller forfatteren.',
+    overskrift: 'Kort titel, der beskriver hvad materialet er eller viser.',
+    vaerktitel: 'Værkets egen titel, hvis det har en (fx bogens, plakatens eller filmens titel).',
+    abstrakt: 'Kort resumé af materialets indhold.',
+    beskrivelsesnoter: 'Supplerende oplysninger om materialet, som ikke passer i de andre felter.',
+    startdato: 'Den tidligste dato materialet dækker. Skriv dag-måned-år, måned-år eller kun år.',
+    slutdato: 'Den seneste dato materialet dækker. Må ikke ligge før startdatoen eller efter i dag.',
+    emne: 'Et eller flere emner materialet handler om. Tryk på + for at tilføje et emne.',
+    beskrivelsesdata: 'Strukturerede oplysninger om materialet, fx mål, omfang eller teknik.',
+    person: 'Personer materialet handler om eller viser. Tryk på + for at tilføje en person.',
+    organisation: 'Organisationer materialet handler om. Tryk på + for at tilføje en organisation.',
+    stedangivelse: 'Steder materialet handler om eller viser, fx byer, bydele eller gader.',
+    begivenhed: 'Begivenheder materialet handler om, fx festuger, indvielser eller jubilæer.',
+    genstand: 'Genstande der er afbildet eller omtalt i materialet.',
+    oprettelsesdato: 'Datoen registreringen blev oprettet. Udfyldes af systemet.',
+    oprettetAf: 'Hvem der oprettede registreringen. Udfyldes af systemet.',
+    opdateringsdato: 'Datoen registreringen sidst blev gemt. Udfyldes af systemet.',
+    opdateretAf: 'Hvem der sidst gemte registreringen. Udfyldes af systemet.',
+    kurator: 'Den medarbejder eller institution, der har ansvaret for materialet.',
+    originalIdentifikation: 'Materialets oprindelige nummer eller signatur, fx fra afleveringslisten.',
+    administrativtTag: 'Internt mærke til arbejdsgange og søgninger. Vises ikke offentligt.',
+    administrativeNoter: 'Interne noter om registreringen. Vises ikke offentligt.',
+    administrativeData: 'Interne strukturerede oplysninger, fx om digitalisering eller kassation.',
+    persondata: 'Oplysninger om personfølsomme data i materialet.',
+    tilgaengelighed: 'Hvor materialet kan ses: på magasin, på læsesalen eller online.',
+    ophavsretsstatus: 'Hvordan materialet må bruges (brug af materiale).',
+    aftalestatus: 'Om aftalen med giveren tillader visning online eller kun på læsesalen.',
+    juridiskeBegraensninger: 'Juridiske begrænsninger for adgangen, fx personfølsomme oplysninger.',
+    rettighedsnoter: 'Supplerende oplysninger om rettigheder og aftaler.',
+};
+
+// entity: felter med en globus i SAM-manualen – værdien vælges blandt entiteterne
+// multi:  flere indtastninger i ét felt, hver i sin egen grå boks (image 11)
 export const SECTIONS = [
     {
         id: 'beskrivelse',
         title: 'Beskrivelse',
         fields: [
-            { key: 'samling', label: 'Samling' },
+            { key: 'samling', label: 'Samling', entity: ['Samling'] },
             { key: 'serie', label: 'Serie' },
             { key: 'samlingstag', label: 'Samlingstag' },
             { key: 'indholdstype', label: 'Indholdstype', required: true, options: INDHOLDSTYPER, categories: INDHOLDSTYPE_GRUPPER },
-            { key: 'arkivskaber', label: 'Arkivskaber', required: true },
-            { key: 'kreativSkaber', label: 'Kreativ skaber' },
+            { key: 'arkivskaber', label: 'Arkivskaber', required: true, entity: ['Organisation', 'Person'] },
+            { key: 'kreativSkaber', label: 'Kreativ skaber', entity: ['Person', 'Organisation'] },
             { key: 'overskrift', label: 'Overskrift' },
             { key: 'vaerktitel', label: 'Værktitel' },
             { key: 'abstrakt', label: 'Abstrakt', multiline: true },
             { key: 'beskrivelsesnoter', label: 'Beskrivelsesnoter', multiline: true },
             { key: 'startdato', label: 'Startdato', required: true, size: 'small', date: 'from' },
             { key: 'slutdato', label: 'Slutdato', required: true, size: 'small', date: 'to' },
-            { key: 'emne', label: 'Emne', required: true, options: EMNER, categories: EMNE_GRUPPER },
+            { key: 'emne', label: 'Emne', required: true, options: EMNER, categories: EMNE_GRUPPER, multi: true },
             { key: 'beskrivelsesdata', label: 'Beskrivelsesdata', multiline: true },
         ],
     },
@@ -123,11 +163,11 @@ export const SECTIONS = [
         id: 'omhandler',
         title: 'Omhandler',
         fields: [
-            { key: 'person', label: 'Person' },
-            { key: 'organisation', label: 'Organisation' },
-            { key: 'stedangivelse', label: 'Stedangivelse' },
-            { key: 'begivenhed', label: 'Begivenhed' },
-            { key: 'genstand', label: 'Genstand' },
+            { key: 'person', label: 'Person', entity: ['Person'], multi: true },
+            { key: 'organisation', label: 'Organisation', entity: ['Organisation'], multi: true },
+            { key: 'stedangivelse', label: 'Stedangivelse', entity: ['Stedsangivelse'], multi: true },
+            { key: 'begivenhed', label: 'Begivenhed', entity: ['Begivenhed'], multi: true },
+            { key: 'genstand', label: 'Genstand', entity: ['Genstand'], multi: true },
         ],
     },
     {
@@ -158,5 +198,7 @@ export const SECTIONS = [
         ],
     },
 ];
+
+for (const s of SECTIONS) for (const f of s.fields) f.help = HELP[f.key] || '';
 
 export const ALL_FIELDS = SECTIONS.flatMap(s => s.fields);

@@ -195,7 +195,7 @@ function topbar() {
  * ændringer: [{ title, changes: [{ label, before, after }] }], som vises med
  * knappen "Se detaljer".
  */
-export function askSave({ title = 'Vil du gemme registreringen?', text, details = null } = {}) {
+export function askSave({ title = null, text, details = null } = {}) {
     return new Promise(resolve => {
         const done = choice => {
             overlay.remove();
@@ -230,41 +230,41 @@ export function askSave({ title = 'Vil du gemme registreringen?', text, details 
                   ),
               )
             : null;
+        // Understreget "se detaljer" lige efter teksten
         const detailsBtn = detailBox
             ? h(
                   'button',
                   {
-                      class: 'btn btn-ghost details-btn',
+                      class: 'link-btn details-btn',
                       type: 'button',
                       'aria-expanded': 'false',
                       'aria-controls': 'save-details',
                       onclick: () => {
                           detailBox.hidden = !detailBox.hidden;
-                          detailsBtn.textContent = detailBox.hidden ? 'Se detaljer' : 'Skjul detaljer';
+                          detailsBtn.textContent = detailBox.hidden ? 'se detaljer' : 'skjul detaljer';
                           detailsBtn.setAttribute('aria-expanded', String(!detailBox.hidden));
                           overlay.querySelector('.modal').classList.toggle('wide', !detailBox.hidden);
                       },
                   },
-                  'Se detaljer',
+                  'se detaljer',
               )
             : null;
+        // Tre knapper: "Luk uden at gemme" og "Annuller" er hvide, "Gem" er mørkeblå
         const overlay = h(
             'div',
             { class: 'modal-overlay' },
             h(
                 'div',
-                { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title' },
-                h('h2', { id: 'modal-title' }, title),
-                h('p', {}, text || 'Der er ændringer i registreringen, som ikke er gemt. Hvis du lukker uden at gemme, går ændringerne tabt.'),
+                { class: 'modal save-modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': title ? 'modal-title' : null, 'aria-describedby': 'modal-text', 'aria-label': title ? null : 'Ikke gemte ændringer' },
+                title ? h('h2', { id: 'modal-title' }, title) : null,
+                h('p', { id: 'modal-text', class: 'save-text' }, text || 'Ikke gemte ændringer i registreringen. Hvis du lukker uden at gemme, går ændringerne tabt.', detailsBtn ? ' ' : null, detailsBtn),
                 detailBox,
                 h(
                     'div',
                     { class: 'modal-actions' },
-                    detailsBtn,
-                    h('span', { class: 'modal-spacer' }),
-                    h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => done('cancel') }, 'Annuller'),
-                    h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => done('discard') }, 'Luk uden at gemme'),
-                    h('button', { class: 'btn btn-primary', type: 'button', onclick: () => done('save') }, 'Gem'),
+                    h('button', { class: 'btn btn-ghost btn-white save-discard', type: 'button', onclick: () => done('discard') }, 'Luk uden at gemme'),
+                    h('button', { class: 'btn btn-ghost btn-white save-cancel', type: 'button', onclick: () => done('cancel') }, 'Annuller'),
+                    h('button', { class: 'btn btn-primary save-ok', type: 'button', onclick: () => done('save') }, 'Gem'),
                 ),
             ),
         );

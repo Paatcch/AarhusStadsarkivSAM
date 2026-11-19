@@ -1883,7 +1883,8 @@ textarea.settings-input { resize: vertical; }
 /* Clips sidder fast på feltets øverste kant – lige over prikkerne, flere ved siden af hinanden */
 .field-clips {
     position: absolute;
-    top: -13px;
+    /* Clipset (24 px) er skåret over ved y = 10,25: den flade ende rammer præcis feltets øverste kant */
+    top: -10.25px;
     right: 18px;
     z-index: 4;
     display: flex;
@@ -2201,3 +2202,382 @@ body.moving-win iframe, body.resizing-win iframe { pointer-events: none; }
     pointer-events: none;
 }
 .win-drop[hidden] { display: none; }
+
+/* ================================================================ Runde 14 */
+
+/* ---------------------------------------------------------------- Header */
+/* Knappen til vindue baseret gui står til venstre for fortryd (et vindue <-> flere vinduer) */
+.win-toggle { margin-left: 0; border-left: 0; border-right: 1px solid var(--mid-gray); color: var(--black); }
+.win-toggle.on, .win-toggle.on:hover { color: var(--dark-blue); }
+/* Fed streg mellem skemaets knapper og knapperne over registreringsvinduet */
+.jobs-tools { border-left: 3px solid var(--dark-gray); }
+/* Plus (skjulte felter) og skabelon-knapperne */
+.head-drop-wrap { position: relative; display: flex; flex: none; }
+.unhide-btn .icon svg { stroke-width: 2.2; }
+.tpl-btn { white-space: nowrap; }
+.tool-icon.tpl-btn .icon { font-size: 18px; }
+.tool-icon.tpl-btn .tpl-caret { font-size: 12px; margin-left: -2px; }
+/* Teksten på skabelon-knapperne skjules kun, når der ikke er plads i headeren */
+.skema-tools { container-type: inline-size; }
+@container (max-width: 760px) {
+    .tpl-text { display: none; }
+    .tool-icon.tpl-btn { gap: 2px; }
+}
+.head-drop {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 40;
+    width: max-content;
+    min-width: 230px;
+    max-width: min(380px, calc(100vw - 16px));
+    max-height: min(70vh, 520px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--white);
+    border: 1px solid var(--mid-gray);
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--black) 14%, transparent);
+}
+.head-drop[hidden] { display: none; }
+.drop-group + .drop-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--light-gray); }
+.drop-group-title { padding: 6px 10px 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--dark-gray); text-transform: uppercase; }
+.drop-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--black);
+    font-size: 15px;
+    text-align: left;
+}
+.drop-item .icon { font-size: 14px; color: var(--dark-gray); }
+.drop-item:hover, .drop-item:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.drop-item:hover .icon, .drop-item:focus-visible .icon { color: var(--dark-blue); }
+.drop-all { font-weight: 600; color: var(--dark-blue); }
+.drop-note { color: var(--dark-gray); font-size: 13px; font-weight: 400; }
+.drop-row { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+.drop-row .drop-item { flex: 1; min-width: 0; }
+.drop-row.current .drop-name { font-weight: 700; color: var(--dark-blue); }
+.drop-del {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dark-gray);
+    font-size: 17px;
+    display: grid;
+    place-items: center;
+}
+.drop-del:hover, .drop-del:focus-visible { background: color-mix(in srgb, var(--red) 8%, var(--white)); color: var(--red); outline: none; }
+.drop-empty { margin: 4px 10px 6px; font-size: 13px; color: var(--dark-gray); }
+@media (max-width: 1000px) {
+    .skema-tools .tool-icon { min-width: 46px; padding: 0 9px; }
+}
+@media (max-width: 480px) {
+    .skema-tools .tool-icon { min-width: 34px; padding: 0 5px; }
+}
+
+/* ---------------------------------------------------------------- Gem-dialog */
+.save-modal .save-text { margin-bottom: 22px; color: var(--black); }
+.details-btn { font-size: inherit; color: var(--dark-blue); }
+.btn-white { background: var(--white); border-color: var(--mid-gray); color: var(--black); }
+.btn-white:hover { background: var(--light-gray); color: var(--black); }
+
+/* ---------------------------------------------------------------- Registreringsvinduet: træk */
+/* Normal musemarkør – først når man trækker, bliver den til hånden der holder fast */
+.job-row { cursor: default; }
+body.dragging-job, body.dragging-job * { cursor: grabbing !important; user-select: none; }
+.drag-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: 320px;
+    padding: 6px 14px;
+    border: 2px solid var(--dark-blue);
+    border-radius: 8px;
+    background: var(--light-blue);
+    color: var(--dark-blue);
+    font-size: 15px;
+    font-weight: 600;
+    pointer-events: none;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--black) 18%, transparent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.drag-ghost-name { overflow: hidden; text-overflow: ellipsis; }
+.drag-ghost-id { font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- Værktøjsfanerne: dynamisk bredde + burger */
+/* Samme tekststørrelse uanset bredden – det er boksen omkring, der bliver smallere */
+.tool-tab[data-tool] { padding-left: 0; padding-right: 0; overflow: hidden; font-size: 20px; }
+.tool-tab[hidden] { display: none; }
+/* Fanernes mindste bredde må ikke gøre højre side bredere – de ryger i stedet i burgermenuen */
+.side { grid-template-columns: minmax(0, 1fr); }
+.tools-panel, .jobs-panel, .tool-tabs { min-width: 0; }
+.burger-empty { margin: 4px 8px; font-size: 13px; color: var(--dark-gray); white-space: nowrap; }
+.float-win.tool-drop-target { box-shadow: 0 0 0 3px var(--dark-blue), 0 12px 32px color-mix(in srgb, var(--black) 20%, transparent); }
+.float-win.tool-drop-target .float-bar { background: var(--light-blue); color: var(--dark-blue); }
+.tools-extra { flex: 1; min-height: 0; }
+
+/* ---------------------------------------------------------------- Vinduer: træk i alle hjørner og kanter */
+.float-resize { background: none; z-index: 20; }
+.float-resize-n, .float-resize-s { left: 10px; right: 10px; width: auto; height: 7px; cursor: ns-resize; }
+.float-resize-n { top: -4px; bottom: auto; }
+.float-resize-s { bottom: -4px; top: auto; }
+.float-resize-e, .float-resize-w { top: 10px; bottom: 10px; width: 7px; height: auto; cursor: ew-resize; }
+.float-resize-e { right: -4px; left: auto; }
+.float-resize-w { left: -4px; right: auto; }
+.float-resize-ne, .float-resize-nw, .float-resize-se, .float-resize-sw { width: 14px; height: 14px; }
+.float-resize-ne { top: -4px; right: -4px; left: auto; bottom: auto; cursor: nesw-resize; }
+.float-resize-nw { top: -4px; left: -4px; right: auto; bottom: auto; cursor: nwse-resize; }
+.float-resize-sw { bottom: -4px; left: -4px; right: auto; top: auto; cursor: nesw-resize; }
+.float-resize-se {
+    bottom: 0;
+    right: 0;
+    cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, var(--mid-gray) 50%, var(--mid-gray) 58%, transparent 58%, transparent 70%, var(--mid-gray) 70%, var(--mid-gray) 78%, transparent 78%);
+}
+body.resize-n, body.resize-n *, body.resize-s, body.resize-s * { cursor: ns-resize !important; }
+body.resize-e, body.resize-e *, body.resize-w, body.resize-w * { cursor: ew-resize !important; }
+body.resize-ne, body.resize-ne *, body.resize-sw, body.resize-sw * { cursor: nesw-resize !important; }
+
+/* ---------------------------------------------------------------- Felter: skjul, tooltip, strenge rullelister */
+.field-menu button:disabled { color: var(--mid-gray); cursor: default; background: transparent; }
+.field-menu .icon { font-size: 16px; color: var(--dark-gray); display: inline-grid; }
+.field-menu button:disabled .icon { color: var(--mid-gray); }
+.field { position: relative; }
+/* Tooltip: mørkegrå boks under feltet */
+.field-tip {
+    position: absolute;
+    top: 100%;
+    left: 18px;
+    z-index: 40;
+    max-width: min(420px, calc(100% - 36px));
+    margin-top: 6px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--dark-gray);
+    color: var(--white);
+    font-size: 13px;
+    line-height: 1.4;
+    pointer-events: none;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--black) 18%, transparent);
+}
+.field-tip::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 18px;
+    width: 10px;
+    height: 10px;
+    background: var(--dark-gray);
+    transform: rotate(45deg);
+}
+/* Fritekst der ikke er en af valgmulighederne */
+.pick-msg { margin: 4px 0 0 18px; font-size: 13px; color: var(--red); }
+.pick-msg:empty { display: none; }
+/* Beskeder under feltet må ikke flytte pilen eller listen (listen står lige under selve feltet) */
+.combo .combo-toggle { top: 22px; }
+.combo > .combo-list { top: auto; margin-top: 4px; }
+.combo.up > .combo-list { margin-top: 0; }
+
+/* ---------------------------------------------------------------- Entiteter */
+.field .field-box .ent input { padding-right: 52px; }
+.ent-item { display: flex; align-items: baseline; gap: 4px; }
+.ent-name { flex: 0 1 auto; }
+.ent-alias { color: var(--dark-gray); font-size: 14px; }
+.ent-type { margin-left: auto; padding-left: 12px; color: var(--dark-gray); font-size: 12px; }
+.ent-item.used .ent-name::after { content: ' •'; color: var(--dark-blue); }
+.ent-hint { margin: 4px 0 0 18px; font-size: 14px; color: var(--dark-gray); }
+.ent-hint:empty { display: none; }
+.ent-hint-btn { padding: 0; border: 0; background: none; color: var(--dark-blue); font-size: inherit; font-weight: 600; text-decoration: underline; }
+
+/* ---------------------------------------------------------------- Flere indtastninger i ét felt (image 11) */
+.chips {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 6px 52px 6px 8px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 18px;
+    background: var(--white);
+    cursor: text;
+}
+.chips-list { display: contents; }
+.field.required .chips { border-color: var(--red); }
+.field.required.filled .chips { border-color: var(--mid-gray); }
+.chips:focus-within { border-color: var(--dark-blue); box-shadow: 0 0 0 3px var(--light-blue); }
+.field.required:not(.filled) .chips:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 15%, transparent); }
+.chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    max-width: 100%;
+    padding: 2px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--light-gray);
+    color: var(--black);
+    font-size: 18px;
+    line-height: 22px;
+    cursor: default;
+}
+.chip-text { overflow-wrap: anywhere; }
+.chip-value:focus-visible { outline: 2px solid var(--dark-blue); outline-offset: 1px; }
+.chip-x {
+    display: none;
+    width: 20px;
+    height: 20px;
+    margin: 0 -4px 0 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--dark-gray);
+    font-size: 14px;
+    place-items: center;
+    cursor: pointer;
+}
+.chip-value:hover .chip-x, .chip-value:focus-within .chip-x, .chip-value:focus .chip-x { display: inline-grid; }
+.chip-x:hover { background: var(--mid-gray); color: var(--black); }
+.chip-add { width: 30px; justify-content: center; padding: 0; font-size: 20px; cursor: pointer; }
+.chip-add:hover, .chip-add:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.chip-slot { display: flex; flex: 0 1 auto; min-width: 0; }
+.chips.adding .chip-slot { flex: 1 1 240px; }
+.chips-mixed { color: var(--mid-gray); font-size: 18px; padding-left: 9px; }
+/* Tilføj-feltet inde i boksen */
+.chip-adder { flex: 1; min-width: 0; }
+.field .field-box .chip-adder input,
+.field .field-box .chip-adder .cat-input {
+    min-height: 30px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--light-gray);
+    box-shadow: none;
+    font-size: 18px;
+    line-height: 22px;
+}
+.chip-adder .cat-menu { left: 0; }
+.chip-adder .cat-ghost { top: 4px; }
+.chip-adder .combo-list { left: 0; right: 0; }
+.chips .pick-msg { flex-basis: 100%; margin-left: 4px; }
+@container (max-width: 600px) {
+    .chip, .chips-mixed, .field .field-box .chip-adder input { font-size: 16px; }
+}
+
+/* ---------------------------------------------------------------- Grupper */
+.grp-panel { width: 100%; max-width: 520px; align-items: stretch; }
+.grp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.grp-item { border: 1px solid var(--mid-gray); border-radius: 12px; background: var(--white); }
+.grp-item.editing { border-color: var(--dark-blue); box-shadow: 0 0 0 3px var(--light-blue); }
+.grp-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; }
+.grp-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--black);
+    font-size: 16px;
+    text-align: left;
+}
+.grp-name:hover, .grp-name:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.grp-title { overflow-wrap: anywhere; }
+.grp-count {
+    flex: none;
+    min-width: 26px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--light-gray);
+    color: var(--dark-gray);
+    font-size: 13px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.grp-name-input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border: 1.5px solid var(--dark-blue);
+    border-radius: 8px;
+    font-size: 16px;
+}
+.grp-name-input:focus { outline: none; box-shadow: 0 0 0 3px var(--light-blue); }
+.grp-edit {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark-gray);
+    font-size: 18px;
+    display: grid;
+    place-items: center;
+}
+.grp-edit:hover, .grp-edit:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.grp-edit.on { background: var(--dark-blue); color: var(--white); }
+.grp-help { margin: 0 12px 6px; font-size: 13px; color: var(--dark-gray); }
+.grp-members { max-height: 240px; overflow-y: auto; margin: 0 6px; padding: 4px 6px; border-top: 1px solid var(--light-gray); display: grid; gap: 1px; }
+.grp-member { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.grp-member:hover { background: var(--light-gray); }
+.grp-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.grp-member-id { color: var(--dark-gray); font-variant-numeric: tabular-nums; }
+.grp-actions { display: flex; justify-content: flex-end; padding: 6px 12px 10px; }
+.grp-delete { color: var(--red); }
+
+/* ---------------------------------------------------------------- Opret entitet */
+.entity-panel .field-box.missing .entity-name,
+.entity-panel .field-box.missing .cat-input { border-color: var(--red); }
+.entity-help { margin: 4px 0 0 18px; font-size: 12px; color: var(--dark-gray); }
+.entity-form-error { margin: 8px 0 0 4px; }
+
+/* ---------------------------------------------------------------- Indstillinger: afsnit */
+.tpl-move {
+    flex: none;
+    max-width: 150px;
+    height: 30px;
+    padding: 0 6px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 6px;
+    background: var(--white);
+    font-size: 13px;
+    color: var(--dark-gray);
+}
+.tpl-section-delete:hover:not(:disabled) { color: var(--red); }
+/* Med "Afsnit"-listen skal rækkerne kunne bryde, så editoren ikke bliver bredere end siden */
+.tpl-field { flex-wrap: wrap; }
+.tpl-field-label { flex: 1 1 140px; }
+.tpl-section-head .tpl-section-title { flex: 1 1 60px; min-width: 0; width: 60px; }
+.tpl-editor, .tpl-sections, .tpl-section { min-width: 0; }
+@media (max-width: 480px) {
+    .tpl-field-label { flex-basis: 100%; }
+    .tpl-move { max-width: 120px; }
+}
+.tpl-add-section { align-self: flex-start; margin-top: 10px; }
+.tpl-empty { margin: 6px 4px; }

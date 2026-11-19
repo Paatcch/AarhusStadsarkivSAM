@@ -3,7 +3,7 @@
 
 import { h, toast } from '../util.js';
 import { icons } from '../icons.js';
-import { loadTemplates, saveTemplates, normalize, fieldDef, STANDARD_ID } from '../templates.js';
+import { loadTemplates, saveTemplates, normalize, fieldDef, newSection, STANDARD_ID } from '../templates.js';
 
 export function renderSettingsPage(root, { user }) {
     document.title = 'SAM – Indstillinger';
@@ -52,7 +52,7 @@ export function renderSettingsPage(root, { user }) {
         h(
             'p',
             { class: 'settings-help' },
-            'En skabelon bestemmer rækkefølgen af afsnit og felter i registreringsskemaet, afsnittenes navne (som også er titlerne i Navigation) og hvilke felter der er skjult. Obligatoriske felter kan ikke skjules.',
+            'En skabelon bestemmer rækkefølgen af afsnit og felter i registreringsskemaet, hvor mange afsnit der er og hvad de hedder (det er også titlerne i Navigation), og hvilke felter der er skjult. Obligatoriske felter kan ikke skjules.',
         ),
         h('div', { class: 'tpl-layout' }, h('div', { class: 'tpl-side' }, list, h('button', { type: 'button', class: 'btn btn-secondary tpl-new', onclick: newTemplate }, '+ Ny skabelon')), editor),
     );
@@ -147,10 +147,24 @@ export function renderSettingsPage(root, { user }) {
                         oninput: e => {
                             sec.title = e.target.value;
                             setDirty(true);
+                            // Navnet står også i "Afsnit"-listerne ud for felterne
+                            editor.querySelectorAll('.tpl-move').forEach(s => s.options[si] && (s.options[si].textContent = sec.title || 'Afsnit'));
                         },
                     }),
                     arrowBtns(work.sections, si, `afsnittet ${sec.title}`, sec.id),
+                    // Antallet af afsnit (= titler i navigationen) kan ændres
+                    ro || work.sections.length < 2
+                        ? null
+                        : h('button', {
+                              type: 'button',
+                              class: 'tpl-arrow tpl-section-delete',
+                              title: `Fjern afsnittet ${sec.title}`,
+                              'aria-label': `Fjern afsnittet ${sec.title}`,
+                              html: icons.trash,
+                              onclick: () => removeSection(si),
+                          }),
                 ),
+                sec.fields.length ? null : h('p', { class: 'settings-help tpl-empty' }, 'Afsnittet har ingen felter endnu. Flyt felter hertil med “Afsnit” ud for et felt.'),
                 h(
                     'ul',
                     { class: 'tpl-fields' },
@@ -161,6 +175,19 @@ export function renderSettingsPage(root, { user }) {
                             'li',
                             { class: 'tpl-field' + (f.hidden ? ' is-hidden' : '') },
                             h('span', { class: 'tpl-field-label' }, def.label, def.required ? h('span', { class: 'tpl-req', title: 'Obligatorisk felt' }, ' *') : null),
+                            work.sections.length > 1
+                                ? h(
+                                      'select',
+                                      {
+                                          class: 'tpl-move',
+                                          disabled: ro,
+                                          title: 'Flyt feltet til et andet afsnit',
+                                          'aria-label': `Afsnit for ${def.label}`,
+                                          onchange: e => moveToSection(si, fi, Number(e.target.value)),
+                                      },
+                                      work.sections.map((s, i) => h('option', { value: String(i), selected: i === si ? 'selected' : null }, s.title || 'Afsnit')),
+                                  )
+                                : null,
                             h(
                                 'label',
                                 { class: 'tpl-hide', for: id, title: def.required ? 'Obligatoriske felter kan ikke skjules' : '' },
@@ -187,6 +214,23 @@ export function renderSettingsPage(root, { user }) {
             h('div', { class: 'settings-row' }, h('label', { for: 'tpl-name' }, 'Navn på skabelon'), nameField),
             ro ? h('p', { class: 'settings-help' }, 'Standardskabelonen følger SAM-manualen og kan ikke ændres. Lav en ny skabelon for at tilpasse rækkefølge, navne og skjulte felter.') : null,
             h('div', { class: 'tpl-sections' }, sections),
+            ro
+                ? null
+                : h(
+                      'button',
+                      {
+                          type: 'button',
+                          class: 'btn btn-ghost tpl-add-section',
+                          onclick: () => {
+                              work.sections.push(newSection(`Afsnit ${work.sections.length + 1}`));
+                              setDirty(true);
+                              renderEditor();
+                              const inputs = editor.querySelectorAll('.tpl-section-title');
+                              inputs[inputs.length - 1]?.select();
+                          },
+                      },
+                      '+ Nyt afsnit',
+                  ),
             h(
                 'div',
                 { class: 'tpl-actions' },
@@ -229,6 +273,26 @@ export function renderSettingsPage(root, { user }) {
                       ),
             ),
         );
+    }
+
+    function moveToSection(from, fieldIndex, to) {
+        if (from === to || !work.sections[to]) return;
+        const [f] = work.sections[from].fields.splice(fieldIndex, 1);
+        work.sections[to].fields.push(f);
+        setDirty(true);
+        renderEditor();
+        toast(`${fieldDef(f.key).label} er flyttet til ${work.sections[to].title}`);
+    }
+
+    // Et afsnit fjernes; dets felter flyttes til afsnittet før (eller efter)
+    function removeSection(i) {
+        if (work.sections.length < 2) return;
+        const [sec] = work.sections.splice(i, 1);
+        const target = work.sections[Math.max(0, i - 1)];
+        target.fields.push(...sec.fields);
+        setDirty(true);
+        renderEditor();
+        toast(sec.fields.length ? `Afsnittet ${sec.title} er fjernet – felterne er flyttet til ${target.title}` : `Afsnittet ${sec.title} er fjernet`);
     }
 
     function saveWork() {
