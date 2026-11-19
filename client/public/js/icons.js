@@ -33,4 +33,13 @@ export const icons = {
     note: s('<path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M14.5 3.5V8h4.5"/><path d="M9 12h6M9 15.5h6"/>'),
     external: s('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     warning: s('<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/>'),
+    dots: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>`,
+    plus: s('<path d="M12 5v14M5 12h14"/>'),
+    // Vindue-baseret gui slået til
+    window: s('<rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M3 8.5h18"/><path d="M6 6.5h.01M8.5 6.5h.01"/>'),
+    eye: s('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    eyeOff: s('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/>'),
+    copy: s('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.5"/><path d="M15.5 8.5V5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/>'),
+    // Clips fra design-images/Icons (clip_icon_whole) – farven arves, så det kan skifte på blå baggrund
+    clipWhole: `<svg viewBox="0 0 14 24" fill="none" aria-hidden="true"><path d="M12.25 23.25V3.25C12.25 2.14543 11.3546 1.25 10.25 1.25H3.25C2.14543 1.25 1.25 2.14546 1.25 3.25003C1.25 10.1186 1.25 16.9747 1.25 20.2549C1.25 21.3595 2.14543 22.25 3.25 22.25H5.25C6.35457 22.25 7.25 21.3546 7.25 20.25V6.25" stroke-width="2.5" stroke="currentColor"/></svg>`,
 };

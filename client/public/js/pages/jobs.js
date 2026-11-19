@@ -5,8 +5,8 @@ import { icons } from '../icons.js';
 import { getRegistrations, canOpenRegistration } from '../store.js';
 
 const TABS = [
-    { id: 'mine', label: 'Mine Registreringer' },
-    { id: 'alle', label: 'Alle Registreringer' },
+    { id: 'mine', label: 'Mine Registreringsjobs' },
+    { id: 'alle', label: 'Alle Registreringsjobs' },
     { id: 'korrektur', label: 'Korrektur' },
 ];
 
@@ -15,7 +15,7 @@ const COLUMNS = [
     { key: 'created', label: 'Oprettet' },
     { key: 'id', label: 'ID' },
     { key: 'owner', label: 'Ejer' },
-    { key: 'jobs', label: 'Antal' },
+    { key: 'jobs', label: 'Antal registreringer', short: 'Antal' },
     { key: 'locked', label: 'Låst', icon: true },
 ];
 
@@ -59,7 +59,7 @@ export function renderJobsPage(root, { user, navigate }) {
         type: 'search',
         class: 'search-input',
         placeholder: 'Søg',
-        'aria-label': 'Søg i registreringer og registreringsjobs',
+        'aria-label': 'Søg i registreringsjobs og deres registreringer',
         value: state.query,
         oninput: e => {
             state.query = e.target.value;
@@ -191,7 +191,7 @@ export function renderJobsPage(root, { user, navigate }) {
                             renderBody();
                         },
                     },
-                    c.icon ? h('span', { class: 'icon', html: icons.lockFilled, 'aria-label': c.label }) : c.label,
+                    c.icon ? h('span', { class: 'icon', html: icons.lockFilled, 'aria-label': c.label }) : c.short ? h('span', { class: 'th-label', 'data-short': c.short, 'aria-label': c.label }, h('span', { class: 'th-long' }, c.label), h('span', { class: 'th-short', 'aria-hidden': 'true' }, c.short)) : c.label,
                     active && !c.icon ? h('span', { class: 'sort-arrow icon', html: state.sort.dir > 0 ? icons.chevronUp : icons.chevronDown }) : null,
                 );
             }),
@@ -202,7 +202,7 @@ export function renderJobsPage(root, { user, navigate }) {
         const entries = buildEntries();
         body.replaceChildren();
         if (!entries.length) {
-            body.append(h('div', { class: 'empty' }, state.query || parseOwners().length ? 'Ingen registreringer matcher din søgning.' : 'Der er ingen registreringer her.'));
+            body.append(h('div', { class: 'empty' }, state.query || parseOwners().length ? 'Ingen registreringsjobs matcher din søgning.' : 'Der er ingen registreringsjobs her.'));
             return;
         }
         for (const e of entries) {
@@ -259,16 +259,16 @@ export function renderJobsPage(root, { user, navigate }) {
                             class: 'tr job-hit',
                             role: 'row',
                             tabindex: '0',
-                            title: 'Dobbeltklik for at åbne registreringsjobbet',
+                            title: 'Dobbeltklik for at åbne registreringen',
                             ondblclick: () => openReg(reg, job.id),
                             onkeydown: e => e.key === 'Enter' && openReg(reg, job.id),
                         },
-                        cells([h('span', {}, h('span', { class: 'hit-mark' }, 'Job'), job.name), '', `#${job.id}`, '', '', '']),
+                        cells([h('span', {}, h('span', { class: 'hit-mark' }, 'Registrering'), job.name), '', `#${job.id}`, '', '', '']),
                     ),
                 );
             }
             if (hits.length > MAX_JOB_HITS) {
-                out.push(h('div', { class: 'tr job-hit more', role: 'row' }, cells([`+ ${hits.length - MAX_JOB_HITS} flere jobs matcher`, '', '', '', '', ''])));
+                out.push(h('div', { class: 'tr job-hit more', role: 'row' }, cells([`+ ${hits.length - MAX_JOB_HITS} flere registreringer matcher`, '', '', '', '', ''])));
             }
         }
         return out;
@@ -358,7 +358,7 @@ export function renderJobsPage(root, { user, navigate }) {
             ),
         ),
         h('div', { class: 'tabs-band' }, tabBar),
-        h('section', { class: 'table', role: 'table', 'aria-label': 'Registreringer' }, head, body),
+        h('section', { class: 'table', role: 'table', 'aria-label': 'Registreringsjobs' }, head, body),
     );
     renderHead();
     renderBody();

@@ -3,6 +3,7 @@
     --dark-blue: #2E5090;
     --light-blue: #CEDAEF;
     --red: #C40000;
+    --red-on-blue: #83223E; /* rød oven på blå (SPEC.md) */
     --black: #000000;
     --dark-gray: #666666;
     --mid-gray: #C2C2C2;
@@ -16,7 +17,7 @@
 
     --content-left: clamp(16px, 7.8vw, 122px);
     --topbar-h: 30px;
-    --cols: minmax(160px, 1fr) 163px 151px 91px 100px 51px;
+    --cols: minmax(160px, 1fr) 163px 151px 91px 222px 51px;
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -376,7 +377,7 @@ button.topnav-link { border: 0; background: transparent; font-family: inherit; c
     font-size: 19px;
     white-space: nowrap;
 }
-.tab:nth-child(-n+2) { min-width: 234px; } /* "Mine" og "Alle Registreringer" */
+.tab:nth-child(-n+2) { min-width: 266px; } /* "Mine" og "Alle Registreringsjobs" – lige brede (SPEC.md ændrede teksten) */
 .tab:hover { background: var(--white); }
 .tab.active { background: var(--white); z-index: 2; } /* dækker linjen under sig */
 
@@ -966,7 +967,7 @@ body.file-window { height: 100%; }
 .field textarea::placeholder,
 .field input::placeholder { color: var(--mid-gray); }
 .field.mixed textarea::placeholder,
-.field.mixed input::placeholder { color: var(--dark-gray); font-style: italic; opacity: 1; }
+.field.mixed input::placeholder { color: var(--mid-gray); opacity: 1; } /* "forskellig …": meget lysegrå */
 
 .field.flash label { color: var(--dark-blue); font-weight: 600; }
 
@@ -1815,7 +1816,6 @@ textarea.settings-input { resize: vertical; }
     .settings { padding: 20px 16px 48px; }
     /* Stablet: knapperne til jobs-listen står yderst til højre i headeren */
     .skema-header { grid-template-columns: minmax(0, 1fr) auto; }
-    .jobs-tools { padding-left: 4px; }
 }
 @media (max-width: 480px) {
     /* Kun ikoner i skemaets header på telefoner */
@@ -1831,3 +1831,373 @@ textarea.settings-input { resize: vertical; }
     .tpl-field-label { flex-basis: 100%; }
     .tpl-hide { margin-right: auto; }
 }
+
+/* ================================================================ Runde 13 */
+
+/* Fanerne "Mine/Alle Registreringsjobs" er længere end i image 1: lidt mindre
+   luft om teksten på smallere skærme, så de stadig er lige brede og passer. */
+@media (min-width: 560.02px) and (max-width: 899.98px) {
+    .tab { padding: 0 16px; }
+    .tab:nth-child(-n+2) { min-width: 246px; }
+}
+
+/* Aktuelle jobs: "Antal registreringer" – kort "Antal" når der ikke er plads */
+.th-short { display: none; }
+@media (max-width: 1000px) {
+    .th-long { display: none; }
+    .th-short { display: inline; }
+}
+
+/* ---------------------------------------------------------------- Felter: tre prikker + clips (image 7) */
+.field-box { position: relative; display: flex; flex-direction: column; }
+.field-box > .spell-box,
+.field-box > .date-form,
+.field-box > .combo,
+.field-box > .cat,
+.field-box > textarea,
+.field-box > input { width: 100%; }
+/* Plads til prikkerne i højre side */
+.field .field-box textarea,
+.field .field-box .spell-mirror,
+.field .field-box .date-input,
+.field .field-box .cat-input { padding-right: 52px; }
+.field .field-box .combo input { padding-right: 84px; }
+.field .field-box .combo-toggle { right: 40px; }
+.field-dots {
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    z-index: 3;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--mid-gray);
+    font-size: 18px;
+    display: grid;
+    place-items: center;
+}
+.field-dots:hover, .field-dots[aria-expanded='true'], .field-dots:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+/* Clips sidder fast på feltets øverste kant – lige over prikkerne, flere ved siden af hinanden */
+.field-clips {
+    position: absolute;
+    top: -13px;
+    right: 18px;
+    z-index: 4;
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 6px;
+    pointer-events: none;
+}
+.field-clip {
+    width: 14px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    line-height: 0;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.field-clip img { width: 14px; height: 24px; display: block; }
+.field-clip:hover img, .field-clip:focus-visible img { filter: drop-shadow(0 0 1.5px var(--red)); }
+.field-clip:focus-visible { outline: 2px solid var(--dark-blue); outline-offset: 1px; border-radius: 3px; }
+.field.has-clips label { padding-right: 60px; }
+
+.field-menu, .row-menu {
+    position: fixed;
+    z-index: 160;
+    min-width: 170px;
+    padding: 6px;
+    background: var(--white);
+    border: 1px solid var(--mid-gray);
+    border-radius: 10px;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--black) 14%, transparent);
+}
+.field-menu button, .row-menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--black);
+    font-size: 15px;
+    text-align: left;
+    white-space: nowrap;
+}
+.field-menu button:hover, .field-menu button:focus-visible,
+.row-menu button:hover, .row-menu button:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.field-menu-icon { width: 9px; height: 16px; }
+.row-menu .icon { font-size: 16px; color: var(--dark-gray); }
+.row-menu .row-del:hover, .row-menu .row-del:focus-visible { background: color-mix(in srgb, var(--red) 8%, var(--white)); color: var(--red); }
+.row-menu .row-del:hover .icon, .row-menu .row-del:focus-visible .icon { color: var(--red); }
+
+/* Startdato efter slutdato */
+.field.date-order .date-input { border-color: var(--red) !important; }
+
+/* ---------------------------------------------------------------- Kategori-rulleliste (image 8–10) */
+.cat { position: relative; }
+.cat-ghost {
+    position: absolute;
+    top: 12px;
+    z-index: 2;
+    font-size: 18px;
+    line-height: 21px;
+    color: var(--mid-gray);
+    pointer-events: none;
+}
+.cat-ghost[hidden] { display: none; }
+.cat-menu {
+    --rows: 6;
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 20px;
+    z-index: 30;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--rows), auto);
+    grid-auto-columns: max-content;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    max-height: min(320px, 46vh);
+    overflow: auto;
+    background: var(--white);
+    border: 1px solid var(--mid-gray);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--black) 14%, transparent);
+}
+.cat-menu[hidden] { display: none; }
+.cat.up .cat-menu { top: auto; bottom: calc(100% + 1px); }
+.cat-item {
+    min-width: 0;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--mid-gray);
+    border-left: 1px solid var(--mid-gray);
+    font-size: 18px;
+    line-height: 23px;
+    color: var(--black);
+    white-space: nowrap;
+    cursor: pointer;
+}
+/* Første kolonne har ingen venstre streg (kanten er menuens egen) */
+.cat-item.col1 { border-left: 0; }
+.cat-item.active { background: var(--light-gray); }
+.cat-slash { color: var(--mid-gray); }
+.cat-empty { padding: 8px 16px; color: var(--dark-gray); font-style: italic; }
+@container (max-width: 600px) {
+    /* Smalt skema: én kolonne (samme rækkefølge), så intet bliver skåret af */
+    .cat-menu { left: 0; width: 100%; max-width: 100%; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); }
+    .cat-item { font-size: 16px; padding: 7px 12px; white-space: normal; border-left: 0; }
+}
+
+/* ---------------------------------------------------------------- Registreringsvinduet */
+.panel-add {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin-left: -8px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--white);
+    font-size: 22px;
+    display: grid;
+    place-items: center;
+}
+.panel-add svg { stroke-width: 2.4; }
+.panel-add:hover, .panel-add:focus-visible { background: var(--bar-hover); outline: none; }
+.head-menu button:disabled { color: var(--mid-gray); cursor: default; background: var(--white); }
+
+/* Ét clips i højre side af registreringer med en note (image 7) */
+.job-note-mark { order: 3; color: var(--red); font-size: 22px; width: 13px; }
+.job-note-mark svg { width: 13px; height: 22px; }
+.job-row.selected .job-note-mark, .job-row:hover .job-note-mark { color: var(--red-on-blue); }
+.job-row { gap: 8px; }
+.job-row.has-note .job-id { margin-right: 0; }
+.job-row:not(.has-note) .job-id { margin-right: 21px; }
+
+/* ---------------------------------------------------------------- Værktøj */
+.tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 6px 16px 6px 12px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 10px;
+    background: var(--white);
+    color: var(--dark-gray);
+    font-size: 15px;
+    text-align: left;
+}
+.tool-btn .icon { font-size: 22px; }
+.tool-btn:hover:not(:disabled) { background: var(--light-blue); border-color: var(--dark-blue); color: var(--dark-blue); }
+.tool-btn.on { background: var(--dark-blue); border-color: var(--dark-blue); color: var(--white); }
+.tool-btn.on:hover { background: color-mix(in srgb, var(--dark-blue) 85%, var(--black)); color: var(--white); }
+.tool-btn:disabled { color: var(--mid-gray); cursor: default; }
+.tool-panel .tool-heading:not(:first-child) { margin-top: 12px; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--dark-blue); text-decoration: underline; font-size: inherit; }
+
+/* Kopiér felter: valgte felter får en blå kant */
+.field.copy-pick .field-box::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 2px solid var(--dark-blue);
+    border-radius: 22px;
+    pointer-events: none;
+    z-index: 5;
+}
+body.copy-mode .skema-pane .field:not(.auto) .field-box,
+body.copy-mode .skema-pane .field:not(.auto) .field-box *,
+body.ctrl-held .skema-pane .field:not(.auto) .field-box,
+body.ctrl-held .skema-pane .field:not(.auto) .field-box * { cursor: copy !important; }
+body.copy-mode .skema-pane .field-dots, body.copy-mode .skema-pane .field-clip { cursor: pointer !important; }
+
+/* ---------------------------------------------------------------- Opret entitet */
+.entity-panel { gap: 4px; width: 100%; max-width: 420px; }
+.entity-panel .field { padding-top: 6px; width: 100%; }
+.entity-name {
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 17px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 18px;
+    font-size: 18px;
+}
+.entity-name:focus { outline: none; border-color: var(--dark-blue); box-shadow: 0 0 0 3px var(--light-blue); }
+.entity-panel .cat-input { padding-right: 17px !important; }
+.entity-panel .cat-menu { left: 0; max-width: 100%; }
+.entity-error { min-height: 0; margin: 4px 0 0 18px; font-size: 13px; color: var(--red); }
+.entity-error:empty { display: none; }
+.entity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+.entity-status { display: flex; align-items: center; gap: 8px; color: var(--dark-blue); font-weight: 600; }
+.entity-status:empty { display: none; }
+.entity-check {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--dark-blue);
+    color: var(--white);
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- Noter til felter */
+.note-field { display: flex; flex-direction: column; gap: 6px; border-radius: 12px; transition: box-shadow 0.2s; }
+.note-field.flash { box-shadow: 0 0 0 3px var(--light-blue); }
+.note-field-head {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 10px 2px 8px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--light-gray);
+    color: var(--black);
+    font-size: 13px;
+    font-weight: 600;
+}
+.note-field-head:hover { background: var(--light-blue); color: var(--dark-blue); }
+.note-field-clip { width: 8px; height: 14px; }
+.note-field-also { font-weight: 400; color: var(--dark-gray); }
+.note-field .note-editor { min-height: 60px; }
+
+/* ---------------------------------------------------------------- Dialoger */
+.modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.modal-head h2 { margin: 0; }
+.modal-icon { width: 40px; height: 40px; flex: none; }
+.modal-warning h2 { color: var(--black); }
+.dialog-input {
+    width: 100%;
+    min-height: 42px;
+    margin: 0 0 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 12px;
+    font-size: 16px;
+}
+.dialog-input:focus { outline: none; border-color: var(--dark-blue); box-shadow: 0 0 0 3px var(--light-blue); }
+.dialog-error { min-height: 18px; margin-bottom: 10px; font-size: 13px; color: var(--red); }
+
+/* ---------------------------------------------------------------- Vindue baseret gui */
+/* Knappen i headeren: lås (grå) <-> vindue (mørkeblå) */
+.win-toggle { margin-left: auto; border-left: 1px solid var(--mid-gray); border-right: 0; color: var(--dark-gray); }
+.win-toggle.on { color: var(--dark-blue); }
+.win-toggle.on:hover { color: var(--dark-blue); }
+
+.workspace.windowed {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    background: var(--light-gray);
+}
+.workspace.windowed > .skema-area,
+.workspace.windowed > .side { display: none; }
+.float-win {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--white);
+    border: 1px solid var(--mid-gray);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--black) 16%, transparent);
+}
+/* Det vindue man arbejder i: mørkeblå kant */
+.float-win.active { border-color: var(--dark-blue); box-shadow: 0 0 0 1px var(--dark-blue), 0 12px 32px color-mix(in srgb, var(--black) 20%, transparent); }
+.float-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 6px 0 12px;
+    background: var(--light-gray);
+    border-bottom: 1px solid var(--mid-gray);
+    color: var(--dark-gray);
+    font-size: 14px;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+}
+.float-win.active .float-bar { background: var(--light-blue); color: var(--dark-blue); }
+.float-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+/* Krydset ser ud som ved split screen (ingen ring, krydset bliver selv mørkeblåt) */
+.float-close { position: static; display: grid; width: 26px; height: 26px; }
+.workspace.windowed:not(.multi) .float-skema .float-close { display: none; }
+.float-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.float-body > .pane-wrap, .float-body > .jobs-panel, .float-body > .tools-panel { flex: 1; min-height: 0; }
+.float-body .pane-close, .float-body .tools-grip { display: none; }
+.float-resize {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    z-index: 20;
+    cursor: nwse-resize;
+    touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, var(--mid-gray) 50%, var(--mid-gray) 58%, transparent 58%, transparent 70%, var(--mid-gray) 70%, var(--mid-gray) 78%, transparent 78%);
+}
+body.moving-win, body.moving-win * { cursor: move !important; user-select: none; }
+body.resizing-win, body.resizing-win * { cursor: nwse-resize !important; user-select: none; }
+body.moving-win iframe, body.resizing-win iframe { pointer-events: none; }
+.win-drop {
+    position: absolute;
+    z-index: 9999;
+    padding: 8px 14px;
+    border: 2px dashed var(--dark-blue);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--dark-blue);
+    font-weight: 600;
+    pointer-events: none;
+}
+.win-drop[hidden] { display: none; }

@@ -43,6 +43,77 @@ export function onOutsideClick(elements, cb) {
     return () => document.removeEventListener('mousedown', handler);
 }
 
+/**
+ * Lille dialog i samme stil som gem-dialogen.
+ *   kind: 'alert' (kun OK), 'confirm' (Annuller / OK) eller 'prompt' (tekstfelt)
+ *   warning: true viser advarselsikonet (design-images/Icons/warning-icon.svg)
+ * Resolver med true/false (alert/confirm) eller teksten / null (prompt).
+ */
+export function dialog({ kind = 'alert', title, text = '', ok = 'OK', cancel = 'Annuller', warning = false, value = '', label = '', placeholder = '' } = {}) {
+    return new Promise(resolve => {
+        const prevFocus = document.activeElement;
+        const field = kind === 'prompt' ? h('input', { type: 'text', class: 'dialog-input', value, placeholder, 'aria-label': label || title }) : null;
+        const err = kind === 'prompt' ? h('div', { class: 'dialog-error', role: 'alert' }) : null;
+        const done = result => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey, true);
+            prevFocus?.focus?.({ preventScroll: true });
+            resolve(result);
+        };
+        const accept = () => {
+            if (!field) return done(true);
+            const v = field.value.trim();
+            if (!v) {
+                err.textContent = 'Skriv et navn.';
+                field.focus();
+                return;
+            }
+            done(v);
+        };
+        const onKey = e => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                done(kind === 'prompt' ? null : false);
+            } else if (e.key === 'Enter' && (field ? document.activeElement === field : true)) {
+                e.preventDefault();
+                e.stopPropagation();
+                accept();
+            }
+        };
+        const okBtn = h('button', { class: 'btn btn-primary', type: 'button', onclick: accept }, ok);
+        const overlay = h(
+            'div',
+            { class: 'modal-overlay' },
+            h(
+                'div',
+                { class: 'modal' + (warning ? ' modal-warning' : ''), role: kind === 'prompt' ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-label': title },
+                h(
+                    'div',
+                    { class: 'modal-head' },
+                    warning ? h('img', { class: 'modal-icon', src: '/img/icons/warning-icon.svg', alt: 'Advarsel' }) : null,
+                    h('h2', {}, title),
+                ),
+                text ? h('p', {}, text) : null,
+                field,
+                err,
+                h(
+                    'div',
+                    { class: 'modal-actions' },
+                    kind === 'alert' ? null : h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => done(kind === 'prompt' ? null : false) }, cancel),
+                    okBtn,
+                ),
+            ),
+        );
+        document.body.append(overlay);
+        document.addEventListener('keydown', onKey, true);
+        if (field) {
+            field.focus();
+            field.select();
+        } else okBtn.focus();
+    });
+}
+
 export function toast(message) {
     const t = h('div', { class: 'toast', role: 'status' }, message);
     document.body.append(t);

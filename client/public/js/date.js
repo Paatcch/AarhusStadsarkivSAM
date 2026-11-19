@@ -49,6 +49,24 @@ export function validateDate(iso) {
     return '';
 }
 
+/** Første og sidste dag en (intern, gyldig) dato dækker: "1965" -> ["1965-01-01", "1965-12-31"]. */
+export function dateBounds(iso) {
+    const m = String(iso ?? '').match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
+    if (!m) return null;
+    const y = m[1];
+    if (m[3]) return [iso, iso];
+    if (m[2]) return [`${y}-${m[2]}-01`, `${y}-${m[2]}-${pad(new Date(Number(y), Number(m[2]), 0).getDate())}`];
+    return [`${y}-01-01`, `${y}-12-31`];
+}
+
+/** true hvis startdatoen ligger efter slutdatoen (begge skal være gyldige). */
+export function startAfterEnd(start, end) {
+    if (!start || !end || validateDate(start) || validateDate(end)) return false;
+    const a = dateBounds(start);
+    const b = dateBounds(end);
+    return !!a && !!b && a[0] > b[1];
+}
+
 /**
  * hidden: skjult <input>, som bærer den interne værdi (og sender 'input'-events).
  * Returnerer feltet. id sættes på tekstfeltet (så labelen peger på det).
@@ -80,10 +98,39 @@ export function dateField(hidden, { id, mixed = false, required = false } = {}) 
 
     box.dateRender = (isMixed = false) => {
         input.value = formatDisplayDate(hidden.value);
-        input.placeholder = isMixed ? 'forskellig' : PH;
+        input.placeholder = isMixed ? 'forskellig …' : PH;
         box.classList.toggle('mixed', isMixed);
         check(true);
     };
+
+    // Fejlhåndtering (SPEC.md): kun tal kan skrives – bogstaver og specialtegn har
+    // ingen effekt. Bindestregen er datoens skilletegn (dd-mm-åååå) og må gerne skrives.
+    const ALLOWED = /^[0-9-]*$/;
+    input.addEventListener('beforeinput', e => {
+        if (!e.inputType.startsWith('insert') || e.data == null) return;
+        if (ALLOWED.test(e.data)) return;
+        e.preventDefault();
+        // Indsat tekst (eller flere tegn på én gang, fx autoudfyld): behold kun tallene
+        // ("31.12.1965" -> "31-12-1965"). Et enkelt bogstav har ingen effekt.
+        if (e.data.length > 1 || e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop' || e.inputType === 'insertReplacementText') {
+            const clean = e.data.replace(/[./\s]+/g, '-').replace(/[^0-9-]/g, '');
+            if (clean) {
+                input.setRangeText(clean, input.selectionStart, input.selectionEnd, 'end');
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+    });
+    input.addEventListener('paste', e => {
+        // Nogle browsere sender ikke data med beforeinput ved indsæt
+        const text = e.clipboardData?.getData('text/plain') ?? '';
+        if (ALLOWED.test(text)) return;
+        e.preventDefault();
+        const clean = text.replace(/[./\s]+/g, '-').replace(/[^0-9-]/g, '');
+        if (clean) {
+            input.setRangeText(clean, input.selectionStart, input.selectionEnd, 'end');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
 
     input.addEventListener('input', () => {
         input.placeholder = PH;

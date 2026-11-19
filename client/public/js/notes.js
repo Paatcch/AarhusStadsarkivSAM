@@ -1,4 +1,4 @@
-// Noter til registreringsjobs (værktøjsfanen "Noter").
+// Noter til registreringer (værktøjsfanen "Noter").
 //
 // Data på registreringen:
 //   job.note          – jobbets egen note (HTML)
@@ -58,8 +58,30 @@ export function groupsFor(reg, jobId) {
     return (reg.noteGroups || []).filter(g => g.jobIds.includes(jobId));
 }
 
+/** Noter til felter i skemaet: reg.fieldNotes = [{ id, key, jobIds, html }] */
+export function fieldNotesFor(reg, jobIds, key = null) {
+    const ids = new Set(jobIds);
+    return (reg.fieldNotes || []).filter(n => (key == null || n.key === key) && n.jobIds.some(id => ids.has(id)));
+}
+
+/** Opretter en (tom) note til et felt for de valgte jobs. Returnerer noten. */
+export function addFieldNote(reg, key, jobIds) {
+    reg.fieldNotes ||= [];
+    const id = Math.max(0, ...reg.fieldNotes.map(n => n.id)) + 1;
+    const note = { id, key, jobIds: [...jobIds], html: '' };
+    reg.fieldNotes.push(note);
+    return note;
+}
+
+/** Fjerner tomme feltnoter (en note slettes ved at slette teksten). Returnerer true hvis noget blev fjernet. */
+export function pruneFieldNotes(reg) {
+    const before = (reg.fieldNotes || []).length;
+    reg.fieldNotes = (reg.fieldNotes || []).filter(n => !isEmpty(n.html) && n.jobIds.length);
+    return reg.fieldNotes.length !== before;
+}
+
 export function hasNote(reg, job) {
-    return !isEmpty(job.note) || groupsFor(reg, job.id).length > 0;
+    return !isEmpty(job.note) || groupsFor(reg, job.id).length > 0 || fieldNotesFor(reg, [job.id]).some(n => !isEmpty(n.html));
 }
 
 // ---------------------------------------------------------------- Editor
@@ -181,17 +203,17 @@ function toolbar() {
  * onChange(): kaldes når noter er ændret (markér som ikke gemt)
  * onSelectJobs(ids): markér disse jobs (klik på en fælles note)
  */
-export function notesPanel({ reg, jobs, onChange, onSelectJobs }) {
+export function notesPanel({ reg, jobs, onChange, onSelectJobs, fieldLabel = k => k, onFieldClick = () => {}, focusNoteId = null }) {
     reg.noteGroups ||= [];
     const bar = toolbar();
     const root = h('div', { class: 'notes' });
     root.cleanup = bar.cleanup;
-    const label = ids => (ids.length === 1 ? `job ${ids[0]}` : `job ${ids.slice(0, -1).join(', ')} og ${ids[ids.length - 1]}`);
+    const label = ids => (ids.length === 1 ? `registrering ${ids[0]}` : `registrering ${ids.slice(0, -1).join(', ')} og ${ids[ids.length - 1]}`);
     const sortIds = ids => [...ids].sort((a, b) => reg.jobs.findIndex(j => j.id === a) - reg.jobs.findIndex(j => j.id === b));
 
     function render() {
         if (!jobs.length) {
-            root.replaceChildren(h('p', { class: 'notes-empty' }, 'Vælg et eller flere registreringsjobs for at skrive en note.'));
+            root.replaceChildren(h('p', { class: 'notes-empty' }, 'Vælg en eller flere registreringer for at skrive en note.'));
             return;
         }
         const parts = [bar];
@@ -202,7 +224,7 @@ export function notesPanel({ reg, jobs, onChange, onSelectJobs }) {
                 editor({
                     html: job.note,
                     label: `Note til ${job.name}`,
-                    placeholder: 'Skriv en note til jobbet …',
+                    placeholder: 'Skriv en note til registreringen …',
                     onInput: html => {
                         const had = !isEmpty(job.note);
                         if (html) job.note = html;
@@ -225,7 +247,7 @@ export function notesPanel({ reg, jobs, onChange, onSelectJobs }) {
                                 {
                                     type: 'button',
                                     class: 'note-group-head',
-                                    title: 'Markér alle jobs i gruppen',
+                                    title: 'Markér alle registreringer i gruppen',
                                     onclick: () => onSelectJobs(sortIds(g.jobIds)),
                                 },
                                 others.length ? `I gruppe med ${label(others)}` : 'Fælles note',
@@ -256,7 +278,7 @@ export function notesPanel({ reg, jobs, onChange, onSelectJobs }) {
             const existing = reg.noteGroups.find(g => sameSet(g.jobIds, ids));
             parts.push(
                 h('div', { class: 'notes-title' }, h('strong', {}, 'Fælles note'), ` til ${label(ids)}`),
-                h('p', { class: 'notes-help' }, 'Noten tilføjes til hvert af de markerede jobs sammen med oplysningen om, hvilke jobs den deles med.'),
+                h('p', { class: 'notes-help' }, 'Noten tilføjes til hver af de markerede registreringer sammen med oplysningen om, hvilke registreringer den deles med.'),
                 editor({
                     html: existing?.html,
                     label: `Fælles note til ${label(ids)}`,
@@ -277,9 +299,70 @@ export function notesPanel({ reg, jobs, onChange, onSelectJobs }) {
                 }),
             );
         }
+        // Noter til felter i skemaet (rødt clips på feltet, image 7)
+        const fnotes = fieldNotesFor(reg, jobs.map(j => j.id));
+        if (fnotes.length) {
+            parts.push(h('div', { class: 'notes-sub' }, 'Noter til felter'));
+            for (const n of fnotes) {
+                const others = sortIds(n.jobIds.filter(id => !jobs.some(j => j.id === id)));
+                const ed = editor({
+                    html: n.html,
+                    label: `Note til feltet ${fieldLabel(n.key)}`,
+                    placeholder: `Skriv en note til feltet ${fieldLabel(n.key)} …`,
+                    onInput: html => {
+                        const had = !isEmpty(n.html);
+                        n.html = html;
+                        onChange({ marksChanged: had !== !!html, fieldNotes: true });
+                    },
+                });
+                // Tom note når man forlader den: noten slettes (og clipset forsvinder)
+                ed.addEventListener('blur', () => {
+                    if (!isEmpty(n.html)) return;
+                    setTimeout(() => {
+                        if (!reg.fieldNotes?.includes(n) || !isEmpty(n.html)) return;
+                        reg.fieldNotes.splice(reg.fieldNotes.indexOf(n), 1);
+                        onChange({ marksChanged: true, fieldNotes: true });
+                        render();
+                    });
+                });
+                parts.push(
+                    h(
+                        'section',
+                        { class: 'note-field', 'data-note-id': n.id },
+                        h(
+                            'button',
+                            { type: 'button', class: 'note-field-head', title: 'Gå til feltet i skemaet', onclick: () => onFieldClick(n.key) },
+                            h('img', { src: '/img/icons/clip_icon_half.svg', alt: '', class: 'note-field-clip' }),
+                            fieldLabel(n.key),
+                            others.length ? h('span', { class: 'note-field-also' }, ` · også ${label(others)}`) : null,
+                        ),
+                        ed,
+                    ),
+                );
+            }
+        }
         root.replaceChildren(...parts);
     }
 
+    /** Rul ned til en feltnote (og sæt evt. markøren i den). */
+    root.showNote = (id, { focus = false } = {}) => {
+        const sec = root.querySelector(`.note-field[data-note-id="${id}"]`);
+        if (!sec) return;
+        sec.scrollIntoView({ block: 'nearest', behavior: focus ? 'auto' : 'smooth' });
+        sec.classList.add('flash');
+        setTimeout(() => sec.classList.remove('flash'), 900);
+        if (focus) {
+            const ed = sec.querySelector('.note-editor');
+            ed.focus();
+            const r = document.createRange();
+            r.selectNodeContents(ed);
+            r.collapse(false);
+            getSelection().removeAllRanges();
+            getSelection().addRange(r);
+        }
+    };
+
     render();
+    if (focusNoteId != null) requestAnimationFrame(() => root.showNote(focusNoteId, { focus: true }));
     return root;
 }

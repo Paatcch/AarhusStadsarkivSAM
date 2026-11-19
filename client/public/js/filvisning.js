@@ -19,8 +19,8 @@ function render(job) {
         h('div', { class: 'viewer-title' }, job ? [h('strong', {}, job.name), h('span', {}, ` · ${job.id}`)] : h('strong', {}, 'Filvisning')),
     );
     let content;
-    if (!job) content = h('div', { class: 'viewer-stage empty' }, h('p', { class: 'viewer-msg' }, 'Intet registreringsjob er valgt.'));
-    else if (!job.file) content = h('div', { class: 'viewer-stage empty' }, h('p', { class: 'viewer-msg' }, 'Dette registreringsjob har ingen fil.'));
+    if (!job) content = h('div', { class: 'viewer-stage empty' }, h('p', { class: 'viewer-msg' }, 'Ingen registrering er valgt.'));
+    else if (!job.file) content = h('div', { class: 'viewer-stage empty' }, h('p', { class: 'viewer-msg' }, 'Denne registrering har ingen fil.'));
     else content = fileStage(job.file, job.name);
     root.replaceChildren(bar, content);
 }

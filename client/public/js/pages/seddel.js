@@ -60,7 +60,7 @@ export function renderOpretPage(root, { user, navigate }) {
         'form',
         { class: 'seddel-form', novalidate: true, onsubmit: e => (e.preventDefault(), submit()) },
         h('h1', { class: 'settings-title' }, 'Opret registreringsseddel'),
-        h('p', { class: 'settings-help' }, 'Registreringssedlen er indkomstens journal med de overordnede oplysninger om indkomsten. Felter med * skal udfyldes. Når sedlen er oprettet, vises den under “Alle registreringer”.'),
+        h('p', { class: 'settings-help' }, 'Registreringssedlen er indkomstens journal med de overordnede oplysninger om indkomsten. Felter med * skal udfyldes. Når sedlen er oprettet, vises den under “Alle Registreringsjobs”.'),
         h(
             'section',
             { class: 'settings-card' },

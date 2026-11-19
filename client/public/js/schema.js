@@ -6,6 +6,7 @@
 // auto           -> udfyldes af systemet (grå, kan ikke redigeres)
 // multiline      -> må indeholde linjeskift
 // options        -> forslag i en rulleliste
+// categories     -> kategori-rulleliste i to kolonner (image 8–10), se catdrop.js
 
 // Rullelisterne følger søgefiltrene på https://www.aarhusarkivet.dk/search
 // (kilde: aarhusstadsarkiv/maya, sites/aarhus/facets.py):
@@ -18,9 +19,8 @@
 
 const tree = groups => groups.flatMap(([parent, children = []]) => [parent, ...children.map(c => `${parent} / ${c}`)]);
 
-// Materialetype
-export const INDHOLDSTYPER = tree([
-    ['Andet materiale'],
+// Materialetype (rækkefølge som image 8: alfabetisk, "Andet materiale" sidst)
+export const INDHOLDSTYPE_GRUPPER = [
     ['Billeder', ['Afbildning af arkitektur og bygning', 'Afbildning af kunst', 'Arkitekturtegning', 'By- og gadebilleder', 'Collage', 'Illustrationer', 'Landskabs- og naturbilleder', 'Luftfoto', 'Maleri', 'Plakat', 'Planche', 'Portræt', 'Postkort', 'Tekniske tegninger']],
     ['Elektronisk materiale', ['Hjemmesider', 'Software', 'Spil']],
     ['Forskrifter og vedtægter', ['Ejendomspapirer', 'Kontrakter', 'Love og cirkulærer', 'Regulativer', 'Retningslinier', 'Standarder og specifikationer', 'Vedtægter']],
@@ -32,10 +32,12 @@ export const INDHOLDSTYPER = tree([
     ['Publikationer', ['Artikler og essays', 'Bibliografier', 'Detailkataloger, reklamer, propaganda', 'Faglitteratur', 'Fortegnelser', 'Kataloger og programmer for diverse', 'Nyhedsbreve og medlemsblade', 'Pjecer, pamfletter', 'Rapporter', 'Reference- og opslagsværker', 'Skønlitteratur, dramatik og poesi', 'Tidsskrifter og aviser']],
     ['Registre og protokoller', ['Andre registre og protokoller', 'Brandtaksationsprotokoller', 'Diverse fortegnelser', 'Dødsattester og -journaler', 'Folketællinger', 'Kirkebøger', 'Mødereferater og forhandlingsprotokoller', 'Realregistre', 'Skattemandtalslister', 'Skifteprotokoller']],
     ['Statistisk og økonomisk materiale', ['Database', 'Regnskaber og budgetmateriale', 'Spørgeskemaundersøgelser', 'Statistisk materiale', 'Statistisk undersøgelse', 'Tabelværk']],
-]);
+    ['Andet materiale'],
+];
+export const INDHOLDSTYPER = tree(INDHOLDSTYPE_GRUPPER);
 
 // Emnekategori
-export const EMNER = tree([
+export const EMNE_GRUPPER = [
     ['Erhverv', ['Banker og Sparekasser', 'Detailhandel og service', 'Fagforeninger', 'Fiskeri og jagt', 'Håndværk og industri', 'Kooperation', 'Kost og logi', 'Land- og skovbrug', 'Turistvæsen']],
     ['Historiske perioder og temaer', ['Myter og sagn', 'Oldtid', 'Vikingetiden', 'Indtil 1536', '1536-1660', '1660-1814', 'Det 19. århundrede', 'Det 20. århundrede', 'Besættelsen', 'Det 21. århundrede']],
     ['Kultur og fritid', ['Arkitektur', 'Arrangementer og festtraditioner', 'Folkekultur og dagligdagsliv', 'Forlystelser, spil og idræt', 'Kulturinstitutioner', 'Kunst og litteratur', 'Mad og drikke', 'Musik', 'Skulpturer og offentlig kunst', 'Teater, film, radio og tv']],
@@ -44,7 +46,8 @@ export const EMNER = tree([
     ['Samfund', ['Beskæftigelse og arbejdsløshed', 'Bolig, byggeri og byplanlægning', 'Foreninger', 'Kommunal forvaltning', 'Kommunikation og medier', 'Lovgivning og jura', 'Militær', 'Penge og økonomi', 'Politi, brand og redning', 'Politik', 'Religion og kirke', 'Socialpolitik og velfærd', 'Sundhedsvæsen', 'Trafik og transport', 'Ud- og indvandring', 'Undervisning og uddannelse', 'Videnskab og forskning']],
     ['Steder', ['Byer og bydele', 'Ejendomme og bygningsværker', 'Gader og veje', 'Kirker', 'Parker og anlæg', 'Slotte og herregårde', 'Sogne', 'Torve og pladser']],
     ['Andet'],
-]);
+];
+export const EMNER = tree(EMNE_GRUPPER);
 
 // Tilgængelighed
 export const TILGAENGELIGHED = ['På magasin', 'Kan ses på læsesalen', 'Kan ses online'];
@@ -103,7 +106,7 @@ export const SECTIONS = [
             { key: 'samling', label: 'Samling' },
             { key: 'serie', label: 'Serie' },
             { key: 'samlingstag', label: 'Samlingstag' },
-            { key: 'indholdstype', label: 'Indholdstype', required: true, options: INDHOLDSTYPER },
+            { key: 'indholdstype', label: 'Indholdstype', required: true, options: INDHOLDSTYPER, categories: INDHOLDSTYPE_GRUPPER },
             { key: 'arkivskaber', label: 'Arkivskaber', required: true },
             { key: 'kreativSkaber', label: 'Kreativ skaber' },
             { key: 'overskrift', label: 'Overskrift' },
@@ -112,7 +115,7 @@ export const SECTIONS = [
             { key: 'beskrivelsesnoter', label: 'Beskrivelsesnoter', multiline: true },
             { key: 'startdato', label: 'Startdato', required: true, size: 'small', date: 'from' },
             { key: 'slutdato', label: 'Slutdato', required: true, size: 'small', date: 'to' },
-            { key: 'emne', label: 'Emne', required: true, options: EMNER },
+            { key: 'emne', label: 'Emne', required: true, options: EMNER, categories: EMNE_GRUPPER },
             { key: 'beskrivelsesdata', label: 'Beskrivelsesdata', multiline: true },
         ],
     },
@@ -147,8 +150,8 @@ export const SECTIONS = [
         id: 'rettigheder',
         title: 'Rettigheder',
         fields: [
-            { key: 'tilgaengelighed', label: 'Tilgængelighed', required: true, options: TILGAENGELIGHED },
-            { key: 'ophavsretsstatus', label: 'Ophavsretsstatus', required: true, options: OPHAVSRETSSTATUS },
+            { key: 'tilgaengelighed', label: 'Tilgængelighed', required: true, options: TILGAENGELIGHED, categories: TILGAENGELIGHED.map(x => [x]) },
+            { key: 'ophavsretsstatus', label: 'Ophavsretsstatus', required: true, options: OPHAVSRETSSTATUS, categories: OPHAVSRETSSTATUS.map(x => [x]) },
             { key: 'aftalestatus', label: 'Aftalestatus', required: true, options: AFTALESTATUS },
             { key: 'juridiskeBegraensninger', label: 'Juridiske begrænsninger', required: true, options: JURIDISKE },
             { key: 'rettighedsnoter', label: 'Rettighedsnoter', multiline: true },
