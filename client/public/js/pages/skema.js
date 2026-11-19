@@ -6,11 +6,11 @@
 
 import { h, norm, onOutsideClick, today, toast } from '../util.js';
 import { icons } from '../icons.js';
-import { getRegistration, saveRegistration, canOpenRegistration } from '../store.js';
-import { SECTIONS } from '../schema.js';
+import { getRegistration, saveRegistration, canOpenRegistration, markJobsOpened } from '../store.js';
 import { spellField, closeSpellMenu, setSpellContext } from '../spell.js';
 import { combobox } from '../combo.js';
-import { dateField } from '../date.js';
+import { dateField, formatDisplayDate } from '../date.js';
+import { activeTemplate, resolveSections, hiddenCount, fieldDef } from '../templates.js';
 import { notesPanel, hasNote } from '../notes.js';
 import { fileStage, FILE_CHANNEL } from '../filedoc.js';
 
@@ -20,7 +20,7 @@ const EXTRA_TOOLS = ['Grupper', 'Hjælp'];
 const STACKED = '(max-width: 760px)'; // samme grænse som i style.css
 
 // Huskes mellem besøg på siden.
-const ui = { headerCollapsed: false, tool: 'Navigation', toolsRatio: null, sideW: null, sideH: null, split: 0.5 };
+const ui = { headerCollapsed: false, tool: 'Navigation', toolsRatio: null, sideW: null, sideH: null, split: 0.5, showHidden: false };
 
 const pct = x => `${(x * 100).toFixed(3)}%`;
 const isStacked = () => matchMedia(STACKED).matches;
@@ -51,7 +51,6 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     const changedJobs = new Set();
     let dirty = false;
     let jobQuery = '';
-    const navOpen = new Set();
     const cleanups = [];
 
     const views = [];
@@ -73,16 +72,248 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         );
     }
 
-    // 1. ikon lukker siden, 2. gemmer, 3. og 4. gør (endnu) ingenting.
+    // 1. ikon lukker siden, 2. gemmer, 3. og 4. gør (endnu) ingenting,
+    // 5. fortryder (Ctrl+Z) og 6. gentager (Ctrl+Y) ændringer i felterne.
+    // Efter en lodret streg: fortryd/gentag af rækkefølgen i jobs-listen og Sortér.
     const saveBtn = toolBtn(icons.save, 'Gem registreringen (Ctrl+S)', save);
+    const undoBtn = toolBtn(icons.undo, 'Fortryd ændring i felterne (Ctrl+Z)', () => undoField());
+    const redoBtn = toolBtn(icons.redo, 'Gentag ændring i felterne (Ctrl+Y)', () => redoField());
+    const orderUndoBtn = toolBtn(icons.orderUndo, 'Fortryd ændring af rækkefølgen i Registreringsjobs', () => undoOrder());
+    const orderRedoBtn = toolBtn(icons.orderRedo, 'Gentag ændring af rækkefølgen i Registreringsjobs', () => redoOrder());
+    const sortBtn = toolBtn(icons.sort, 'Sortér registreringsjobs', () => toggleSortMenu(), 'Sortér');
+    undoBtn.classList.add('hist-undo');
+    redoBtn.classList.add('hist-redo');
+    orderUndoBtn.classList.add('order-undo');
+    orderRedoBtn.classList.add('order-redo');
+    sortBtn.classList.add('sort-btn');
+    sortBtn.setAttribute('aria-haspopup', 'true');
+    sortBtn.setAttribute('aria-expanded', 'false');
+    const sortMenu = h('div', { class: 'sort-menu', role: 'menu', hidden: true });
+    // Headeren er delt i to: skemaets knapper til venstre, og lige over
+    // Registreringsjobs-listen knapperne til listen (fortryd/gentag rækkefølge og
+    // Sortér) – hvid baggrund, adskilt fra skemaets knapper med en lodret streg.
     const header = h(
         'div',
-        { class: 'skema-header', role: 'toolbar', 'aria-label': 'Registrering' },
-        toolBtn(icons.back, 'Luk registreringen og gå til Aktuelle jobs', () => navigate('#/')),
-        saveBtn,
-        toolBtn(icons.exportDoc, 'Eksportér', () => {}),
-        toolBtn(icons.search, 'Find fejl', () => {}, 'Find fejl'),
+        { class: 'skema-header' },
+        h(
+            'div',
+            { class: 'skema-tools', role: 'toolbar', 'aria-label': 'Registrering' },
+            toolBtn(icons.back, 'Luk registreringen og gå til Aktuelle jobs', () => navigate('#/')),
+            saveBtn,
+            toolBtn(icons.exportDoc, 'Eksportér', () => {}),
+            toolBtn(icons.search, 'Find fejl', () => {}, 'Find fejl'),
+            undoBtn,
+            redoBtn,
+        ),
+        h(
+            'div',
+            { class: 'jobs-tools', role: 'toolbar', 'aria-label': 'Registreringsjobs' },
+            orderUndoBtn,
+            orderRedoBtn,
+            h('div', { class: 'sort-wrap' }, sortBtn, sortMenu),
+        ),
     );
+
+    // ------------------------------------------------------------ Fortryd / gentag
+    // Felter: hver ændring husker værdierne før og efter for de berørte jobs.
+    // Hurtige tastetryk i samme felt samles til én ændring.
+    const fieldHist = { undo: [], redo: [] };
+    const orderHist = { undo: [], redo: [] };
+    const sameIds = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+    function updateHistoryButtons() {
+        undoBtn.disabled = !fieldHist.undo.length;
+        redoBtn.hidden = !fieldHist.redo.length; // vises først når man har fortrudt
+        orderUndoBtn.disabled = !orderHist.undo.length;
+        orderRedoBtn.disabled = !orderHist.redo.length; // altid synlig, men inaktiv uden noget at gentage
+    }
+
+    function recordField(f, ids, before, after) {
+        const last = fieldHist.undo[fieldHist.undo.length - 1];
+        const now = Date.now();
+        if (last && last.open && last.key === f.key && sameIds(last.ids, ids) && now - last.t < 1500) {
+            last.after = after;
+            last.t = now;
+        } else {
+            fieldHist.undo.push({ key: f.key, ids, before, after, t: now, open: true });
+            if (fieldHist.undo.length > 200) fieldHist.undo.shift();
+        }
+        fieldHist.redo = [];
+        updateHistoryButtons();
+    }
+    const closeFieldEntry = () => {
+        const last = fieldHist.undo[fieldHist.undo.length - 1];
+        if (last) last.open = false;
+    };
+
+    function applyField(entry, which) {
+        for (const id of entry.ids) {
+            const job = reg.jobs.find(j => j.id === id);
+            if (!job) continue;
+            job.fields[entry.key] = which === 'before' ? entry.before.get(id) ?? '' : entry.after;
+            job.modifiedAt = Date.now();
+            changedJobs.add(id);
+        }
+        for (const v of views) refreshField(v, entry.key, { force: true });
+        setDirty(true);
+    }
+    function undoField() {
+        const e = fieldHist.undo.pop();
+        if (!e) return;
+        e.open = false;
+        applyField(e, 'before');
+        fieldHist.redo.push(e);
+        updateHistoryButtons();
+        flashField(e.key);
+    }
+    function redoField() {
+        const e = fieldHist.redo.pop();
+        if (!e) return;
+        applyField(e, 'after');
+        fieldHist.undo.push(e);
+        updateHistoryButtons();
+        flashField(e.key);
+    }
+    function flashField(key) {
+        const ref = active.fieldRefs.get(key);
+        if (!ref) return;
+        ref.wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        ref.wrap.classList.add('flash');
+        setTimeout(() => ref.wrap.classList.remove('flash'), 700);
+    }
+
+    // Rækkefølge: gemmer hele rækkefølgen før hver ændring (flyt eller sortér).
+    const orderOf = () => reg.jobs.map(j => j.id);
+    function setOrder(ids) {
+        const byId = new Map(reg.jobs.map(j => [j.id, j]));
+        reg.jobs = ids.map(id => byId.get(id)).filter(Boolean);
+        setDirty(true);
+        renderJobList();
+    }
+    function recordOrder(before) {
+        orderHist.undo.push(before);
+        orderHist.redo = [];
+        updateHistoryButtons();
+    }
+    function undoOrder() {
+        const prev = orderHist.undo.pop();
+        if (!prev) return;
+        orderHist.redo.push(orderOf());
+        setOrder(prev);
+        updateHistoryButtons();
+    }
+    function redoOrder() {
+        const next = orderHist.redo.pop();
+        if (!next) return;
+        orderHist.undo.push(orderOf());
+        setOrder(next);
+        updateHistoryButtons();
+    }
+
+    // ------------------------------------------------------------ Sortér registreringsjobs
+    const SORTS = [
+        ['name-asc', 'Navn (stigende)'],
+        ['name-desc', 'Navn (faldende)'],
+        ['id-asc', 'ID (stigende)'],
+        ['id-desc', 'ID (faldende)'],
+        ['modified', 'Sidst ændret'],
+        ['opened', 'Sidst åbnet'],
+        ['fields', 'Efter felt …'],
+    ];
+    const cmpText = (a, b) => String(a).localeCompare(String(b), 'da', { numeric: true, sensitivity: 'base' });
+    let removeSortOutside = null;
+    function closeSortMenu() {
+        sortMenu.hidden = true;
+        sortBtn.setAttribute('aria-expanded', 'false');
+        removeSortOutside?.();
+        removeSortOutside = null;
+    }
+    cleanups.push(() => removeSortOutside?.());
+    function toggleSortMenu(showFields = false) {
+        if (!sortMenu.hidden && !showFields) return closeSortMenu();
+        if (showFields) {
+            const chosen = new Set();
+            const checks = templateSections().flatMap(sec =>
+                sec.fields
+                    .filter(f => !f.auto)
+                    .map(f =>
+                        h(
+                            'label',
+                            { class: 'sort-check' },
+                            h('input', { type: 'checkbox', value: f.key, onchange: e => (e.target.checked ? chosen.add(f.key) : chosen.delete(f.key)) }),
+                            ` ${f.label}`,
+                        ),
+                    ),
+            );
+            sortMenu.replaceChildren(
+                h('div', { class: 'sort-title' }, 'Sortér efter felt'),
+                h('p', { class: 'sort-help' }, 'Vælg et eller flere felter. Jobs med samme værdi kommer efter hinanden; jobs uden værdi i felterne kommer sidst. Ellers sorteres der efter ID.'),
+                h('div', { class: 'sort-checks' }, checks),
+                h(
+                    'div',
+                    { class: 'sort-actions' },
+                    h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => toggleSortMenu(false) }, 'Tilbage'),
+                    h(
+                        'button',
+                        {
+                            type: 'button',
+                            class: 'btn btn-primary',
+                            onclick: () => {
+                                if (!chosen.size) return toast('Vælg mindst ét felt');
+                                const keys = templateSections().flatMap(s => s.fields.map(f => f.key)).filter(k => chosen.has(k));
+                                sortJobs('fields', keys);
+                            },
+                        },
+                        'Sortér',
+                    ),
+                ),
+            );
+            sortMenu.querySelector('input')?.focus();
+        } else {
+            sortMenu.replaceChildren(
+                ...SORTS.map(([id, label]) =>
+                    h('button', { type: 'button', role: 'menuitem', class: 'sort-item', 'data-sort': id, onclick: () => (id === 'fields' ? toggleSortMenu(true) : sortJobs(id)) }, label),
+                ),
+            );
+        }
+        sortMenu.hidden = false;
+        sortBtn.setAttribute('aria-expanded', 'true');
+        if (!removeSortOutside) removeSortOutside = onOutsideClick([sortMenu, sortBtn], closeSortMenu);
+    }
+    function sortJobs(kind, keys = []) {
+        const byId = (a, b) => a.id - b.id;
+        const filled = v => v != null && String(v).trim() !== '';
+        const cmp = {
+            'name-asc': (a, b) => cmpText(a.name, b.name) || byId(a, b),
+            'name-desc': (a, b) => cmpText(b.name, a.name) || byId(a, b),
+            'id-asc': byId,
+            'id-desc': (a, b) => b.id - a.id,
+            modified: (a, b) => (b.modifiedAt || 0) - (a.modifiedAt || 0) || byId(a, b),
+            opened: (a, b) => (b.openedAt || 0) - (a.openedAt || 0) || byId(a, b),
+            fields: (a, b) => {
+                // Jobs der har en værdi i et af felterne først
+                const ha = keys.some(k => filled(a.fields[k]));
+                const hb = keys.some(k => filled(b.fields[k]));
+                if (ha !== hb) return ha ? -1 : 1;
+                for (const k of keys) {
+                    const va = a.fields[k];
+                    const vb = b.fields[k];
+                    if (filled(va) !== filled(vb)) return filled(va) ? -1 : 1;
+                    const c = filled(va) ? cmpText(va, vb) : 0;
+                    if (c) return c;
+                }
+                return byId(a, b);
+            },
+        }[kind];
+        const before = orderOf();
+        const after = [...reg.jobs].sort(cmp).map(j => j.id);
+        closeSortMenu();
+        const label = kind === 'fields' ? `felt: ${keys.map(k => fieldDef(k).label).join(', ')}` : SORTS.find(s => s[0] === kind)[1].toLowerCase();
+        if (sameIds(before, after)) return toast(`Rækkefølgen er allerede sorteret efter ${label}`);
+        recordOrder(before);
+        setOrder(after);
+        toast(`Sorteret efter ${label}`);
+    }
 
     // ------------------------------------------------------------ Skemaer (venstre)
     const area = h('div', { class: 'skema-area' });
@@ -327,19 +558,31 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         el.style.height = `${el.scrollHeight + 2}px`;
     }
 
-    /** Opdatér et felt i et skema når værdien er ændret et andet sted. */
-    function refreshField(v, key) {
+    // Obligatoriske felter er røde, indtil de er udfyldt (i alle de valgte jobs).
+    const isFilled = (v, key) => {
+        const jobs = v.jobs();
+        return jobs.length > 0 && jobs.every(j => String(j.fields[key] ?? '').trim() !== '');
+    };
+
+    /** Opdatér et felt i et skema når værdien er ændret et andet sted (eller ved fortryd). */
+    function refreshField(v, key, { force = false } = {}) {
         const ref = v.fieldRefs.get(key);
-        if (!ref || document.activeElement === ref.input || ref.control.contains(document.activeElement)) return;
+        if (!ref) return;
+        if (!force && (document.activeElement === ref.input || ref.control.contains(document.activeElement))) return;
         const f = ref.f;
         const { value, mixed } = valueFor(v, key);
         ref.input.value = value;
         ref.input.placeholder = mixed ? 'forskellig' : f.placeholder || '';
         ref.wrap.classList.toggle('mixed', mixed);
+        ref.wrap.classList.toggle('filled', isFilled(v, key));
         autosize(ref.input);
         ref.control.spellRender?.();
         ref.control.dateRender?.(mixed);
     }
+
+    // Skabelonen (Indstillinger › Skabeloner) bestemmer afsnit, rækkefølge og skjulte felter.
+    const template = activeTemplate(user.id);
+    const templateSections = () => resolveSections(template);
 
     function fieldEl(v, f) {
         const { value, mixed } = valueFor(v, f.key);
@@ -348,9 +591,9 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         let input;
         let control;
         if (f.date) {
-            // Datering som på aarhusarkivet.dk: år / måned / dag
+            // Ét felt: dag-måned-år (som Datering på aarhusarkivet.dk: år 1200 til i dag)
             input = h('input', { type: 'hidden', value });
-            control = dateField(input, { kind: f.date, id, mixed, required: f.required });
+            control = dateField(input, { id, mixed, required: f.required });
         } else if (f.options) {
             input = h('input', { id, type: 'text', value, placeholder, spellcheck: 'false' });
             control = combobox(input, f.options, { label: f.label });
@@ -373,24 +616,32 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const wrap = h(
             'div',
             {
-                class: ['field', f.size === 'small' ? 'small' : 'large', f.required && 'required', f.auto && 'auto', mixed && 'mixed'].filter(Boolean).join(' '),
+                class: ['field', f.size === 'small' ? 'small' : 'large', f.required && 'required', f.auto && 'auto', mixed && 'mixed', isFilled(v, f.key) && 'filled', f.hidden && 'was-hidden']
+                    .filter(Boolean)
+                    .join(' '),
                 'data-key': f.key,
             },
-            h('label', { for: id }, f.label),
+            h('label', { for: id }, f.label, f.hidden ? h('span', { class: 'hidden-note' }, ' (skjult i skabelonen)') : null),
             control,
         );
 
         input.addEventListener('input', () => {
             const ids = new Set();
-            for (const j of v.jobs()) {
+            const jobs = v.jobs();
+            const before = new Map(jobs.map(j => [j.id, j.fields[f.key] ?? '']));
+            const now = Date.now();
+            for (const j of jobs) {
                 j.fields[f.key] = input.value;
+                j.modifiedAt = now;
                 changedJobs.add(j.id);
                 ids.add(j.id);
             }
+            recordField(f, jobs.map(j => j.id), before, input.value);
             if (wrap.classList.contains('mixed')) {
                 wrap.classList.remove('mixed');
                 input.placeholder = f.placeholder || '';
             }
+            wrap.classList.toggle('filled', isFilled(v, f.key));
             autosize(input);
             setDirty(true);
             // Det andet skema viser måske de samme jobs.
@@ -400,6 +651,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             v.activeField = f.key;
             markActiveNavField();
         });
+        wrap.addEventListener('focusout', closeFieldEntry); // næste ændring bliver et nyt fortryd-trin
         v.fieldRefs.set(f.key, { wrap, input, control, f });
         return wrap;
     }
@@ -412,13 +664,13 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             return;
         }
         v.form.replaceChildren(
-            ...SECTIONS.map((sec, i) =>
+            ...templateSections().map((sec, i) =>
                 h(
                     'section',
                     { class: 'form-section', 'data-sec': sec.id, 'aria-label': sec.title },
                     i > 0 ? h('div', { class: 'section-fade', 'aria-hidden': 'true' }) : null,
                     h('h2', { class: 'section-title' }, sec.title),
-                    h('div', { class: 'fields' }, sec.fields.map(f => fieldEl(v, f))),
+                    h('div', { class: 'fields' }, sec.fields.filter(f => !f.hidden || ui.showHidden).map(f => fieldEl(v, f))),
                 ),
             ),
         );
@@ -441,7 +693,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         role: 'listbox',
         'aria-multiselectable': 'true',
         'aria-label':
-            'Registreringsjobs. Klik vælger ét job, Shift+klik vælger flere, Ctrl+klik vælger alle jobs i et interval. Træk et job for at flytte det, eller over på skemaet for at åbne det ved siden af.',
+            'Registreringsjobs. Klik vælger ét job, Ctrl+klik vælger flere, Shift+klik vælger alle jobs i et interval. Træk et job for at flytte det, eller over på skemaet for at åbne det ved siden af.',
     });
 
     const headMenu = h('div', { class: 'head-menu', hidden: true });
@@ -459,21 +711,34 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             'aria-haspopup': 'true',
             onclick: () => {
                 if (!headMenu.hidden) return closeHeadMenu();
-                const all = reg.jobs.length > 0 && reg.jobs.every(j => active.selected.has(j.id));
+                // "Marker alle jobs" altid; "Fjern markering fra alle jobs" kun når mindst ét er markeret.
                 headMenu.replaceChildren(
                     h(
                         'button',
                         {
                             type: 'button',
                             onclick: () => {
-                                active.selected.clear();
-                                if (!all) reg.jobs.forEach(j => active.selected.add(j.id));
+                                reg.jobs.forEach(j => active.selected.add(j.id));
                                 closeHeadMenu();
                                 onSelectionChanged();
                             },
                         },
-                        all ? 'Fjern markering af alle jobs' : 'Marker alle jobs',
+                        'Marker alle jobs',
                     ),
+                    active.selected.size
+                        ? h(
+                              'button',
+                              {
+                                  type: 'button',
+                                  onclick: () => {
+                                      active.selected.clear();
+                                      closeHeadMenu();
+                                      onSelectionChanged();
+                                  },
+                              },
+                              'Fjern markering fra alle jobs',
+                          )
+                        : null,
                 );
                 headMenu.hidden = false;
                 removeHeadMenu = onOutsideClick([headMenu, panelHead], closeHeadMenu);
@@ -505,32 +770,21 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         });
     }
 
-    // Klik: vælg kun dette job (et klik på det eneste valgte job fravælger det).
-    // Shift+klik: tilføj/fjern jobbet fra markeringen.
-    // Ctrl+klik: markér alle jobs mellem det sidst valgte og dette.
-    let pendingDeselect = null;
+    // Klik: vælg kun dette job.
+    // Ctrl+klik: tilføj/fjern jobbet fra markeringen (flere på samme tid).
+    // Shift+klik: markér alle jobs mellem det sidst valgte og dette.
     function chooseJob(job, e) {
-        clearTimeout(pendingDeselect);
         const v = active;
-        if (e.ctrlKey || e.metaKey) {
+        if (e.shiftKey) {
             const list = visibleJobs().some(j => j.id === v.anchor) ? visibleJobs() : reg.jobs;
             const a = list.findIndex(j => j.id === v.anchor);
             const b = list.findIndex(j => j.id === job.id);
             if (a < 0) v.selected.add(job.id);
             else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) v.selected.add(list[i].id);
-        } else if (e.shiftKey) {
+        } else if (e.ctrlKey || e.metaKey) {
             if (v.selected.has(job.id)) v.selected.delete(job.id);
             else v.selected.add(job.id);
             v.anchor = job.id;
-        } else if (v.selected.size === 1 && v.selected.has(job.id)) {
-            // Vent lidt, så et dobbeltklik (omdøb) ikke fravælger jobbet.
-            const deselect = () => {
-                v.selected.delete(job.id);
-                onSelectionChanged();
-            };
-            if (e.type === 'click') pendingDeselect = setTimeout(deselect, 260);
-            else deselect();
-            return;
         } else {
             v.selected.clear();
             v.selected.add(job.id);
@@ -538,13 +792,22 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         }
         onSelectionChanged();
     }
-    cleanups.push(() => clearTimeout(pendingDeselect));
 
     function onSelectionChanged() {
         updateRowSelection();
         renderView(active);
         broadcast();
         if (ui.tool === 'Noter') renderToolBody();
+        noteOpened(active);
+    }
+
+    // "Sidst åbnet": huskes med det samme (uden at registreringen bliver "ikke gemt").
+    function noteOpened(v) {
+        const ids = [...v.selected];
+        if (!ids.length) return;
+        const now = Date.now();
+        for (const j of reg.jobs) if (v.selected.has(j.id)) j.openedAt = now;
+        markJobsOpened(reg.key, ids, now);
     }
 
     // Lille note-ikon på jobs med en note (egen eller fælles)
@@ -607,6 +870,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 const v = input.value.trim();
                 if (commit && v && v !== job.name) {
                     job.name = v;
+                    job.modifiedAt = Date.now();
                     changedJobs.add(job.id);
                     setDirty(true);
                     views.forEach(renderSticky);
@@ -628,7 +892,6 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         }
         nameEl.addEventListener('dblclick', e => {
             e.stopPropagation();
-            clearTimeout(pendingDeselect);
             startRename();
         });
         return li;
@@ -690,6 +953,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     /** Flyt et job i listen. ID'et ændres ikke – kun rækkefølgen. */
     function moveJob(id, targetId, before) {
         if (id === targetId) return;
+        recordOrder(orderOf());
         const from = reg.jobs.findIndex(j => j.id === id);
         const [job] = reg.jobs.splice(from, 1);
         let to = targetId == null ? reg.jobs.length : reg.jobs.findIndex(j => j.id === targetId) + (before ? 0 : 1);
@@ -807,6 +1071,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 jobs: active.jobs(),
                 onChange: ({ marksChanged }) => {
                     setDirty(true);
+                    const now = Date.now();
+                    active.jobs().forEach(j => (j.modifiedAt = now));
                     if (marksChanged) updateNoteMarks();
                 },
                 onSelectJobs: ids => {
@@ -817,7 +1083,50 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             });
             return toolBody.replaceChildren(notesEl);
         }
+        if (ui.tool === 'Værktøj') return toolBody.replaceChildren(toolsEl());
         toolBody.replaceChildren(h('div', { class: 'tool-blank', 'aria-label': ui.tool }));
+    }
+
+    // Værktøj: vis de felter, som den valgte skabelon skjuler (skabelonen ændres ikke).
+    function toolsEl() {
+        const n = hiddenCount(template);
+        const link = h('a', { href: '#/indstillinger', class: 'tool-link' }, 'Rediger skabeloner under Indstillinger');
+        if (!n) {
+            return h(
+                'div',
+                { class: 'tool-panel' },
+                h('h3', { class: 'tool-heading' }, 'Skjulte felter'),
+                h('p', { class: 'tool-text' }, `Skabelonen “${template.name}” skjuler ingen felter.`),
+                link,
+            );
+        }
+        return h(
+            'div',
+            { class: 'tool-panel' },
+            h('h3', { class: 'tool-heading' }, 'Skjulte felter'),
+            h(
+                'p',
+                { class: 'tool-text' },
+                ui.showHidden
+                    ? `De ${n} felter, som skabelonen “${template.name}” skjuler, vises nu i skemaet (markeret med “skjult i skabelonen”).`
+                    : `Skabelonen “${template.name}” skjuler ${n} ${n === 1 ? 'felt' : 'felter'}.`,
+            ),
+            h(
+                'button',
+                {
+                    type: 'button',
+                    class: 'btn ' + (ui.showHidden ? 'btn-ghost' : 'btn-primary') + ' show-hidden-btn',
+                    'aria-pressed': String(ui.showHidden),
+                    onclick: () => {
+                        ui.showHidden = !ui.showHidden;
+                        views.forEach(renderForm);
+                        renderToolBody();
+                    },
+                },
+                ui.showHidden ? 'Skjul felterne igen' : `Vis alle skjulte felter (${n})`,
+            ),
+            link,
+        );
     }
 
     // Feltet brugeren står i (i det aktive skema), fremhæves med fed i navigationen.
@@ -830,51 +1139,18 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         renderTools();
     }
 
+    // Navigation: titlerne (i skabelonens rækkefølge og med dens navne) – klik hopper til afsnittet.
     function navigationEl() {
         return h(
             'ul',
             { class: 'nav-list' },
-            SECTIONS.map(sec => {
-                const open = navOpen.has(sec.id);
-                return h(
+            templateSections().map(sec =>
+                h(
                     'li',
-                    { class: 'nav-item' + (open ? ' open' : '') },
-                    h(
-                        'div',
-                        { class: 'nav-box' },
-                        h(
-                            'div',
-                            { class: 'nav-head' },
-                            h('button', { type: 'button', class: 'nav-title', onclick: () => scrollToSection(sec.id) }, sec.title),
-                            h('button', {
-                                type: 'button',
-                                class: 'nav-toggle',
-                                'aria-expanded': String(open),
-                                'aria-label': open ? `Fold ${sec.title} sammen` : `Vis felter i ${sec.title}`,
-                                html: open ? icons.chevronUp : icons.chevronDown,
-                                onclick: () => {
-                                    if (open) navOpen.delete(sec.id);
-                                    else navOpen.add(sec.id);
-                                    renderTools();
-                                },
-                            }),
-                        ),
-                        open
-                            ? h(
-                                  'ul',
-                                  { class: 'nav-fields' },
-                                  sec.fields.map(f =>
-                                      h(
-                                          'li',
-                                          {},
-                                          h('button', { type: 'button', class: f.key === active?.activeField ? 'active' : null, 'data-key': f.key, onclick: () => scrollToField(f.key) }, f.label),
-                                      ),
-                                  ),
-                              )
-                            : null,
-                    ),
-                );
-            }),
+                    { class: 'nav-item' },
+                    h('div', { class: 'nav-box' }, h('div', { class: 'nav-head' }, h('button', { type: 'button', class: 'nav-title', onclick: () => scrollToSection(sec.id) }, sec.title))),
+                ),
+            ),
         );
     }
 
@@ -920,7 +1196,10 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     function applySizes() {
         if (ui.toolsRatio != null) side.style.setProperty('--tools-h', pct(ui.toolsRatio));
-        if (ui.sideW != null) workspace.style.setProperty('--side-w', pct(ui.sideW));
+        if (ui.sideW != null) {
+            workspace.style.setProperty('--side-w', pct(ui.sideW));
+            header.style.setProperty('--side-w', pct(ui.sideW)); // knapperne over listen følger kolonnen
+        }
         if (ui.sideH != null) workspace.style.setProperty('--side-hp', pct(ui.sideH));
         area.style.setProperty('--split', pct(ui.split));
     }
@@ -1036,10 +1315,21 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     }
 
     const onKey = e => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        const k = e.key.toLowerCase();
+        if (k === 's') {
             e.preventDefault();
             save();
+            return;
         }
+        // Ctrl+Z / Ctrl+Y fortryder og gentager ændringer i skemaets felter.
+        // (I noter, søgefeltet og når et job omdøbes bruges browserens egen fortryd.)
+        if (k !== 'z' && k !== 'y') return;
+        if (e.target.closest?.('.note-editor, .job-rename, .jobs-search, .modal, .sort-menu')) return;
+        if (document.querySelector('.modal-overlay, .viewer-overlay')) return;
+        e.preventDefault();
+        if (k === 'y' || (k === 'z' && e.shiftKey)) redoField();
+        else undoField();
     };
     document.addEventListener('keydown', onKey);
     cleanups.push(() => document.removeEventListener('keydown', onKey));
@@ -1069,11 +1359,53 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     renderJobList();
     renderTools();
     broadcast();
+    updateHistoryButtons();
+    noteOpened(first);
     jobList.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+
+    // Til "Se detaljer" i gem-dialogen: hvilke jobs og felter er ændret – før og efter.
+    function getChanges() {
+        const saved = getRegistration(regKey) || original;
+        const savedJobs = new Map(saved.jobs.map(j => [j.id, j]));
+        const text = html => {
+            const t = document.createElement('template');
+            t.innerHTML = html || '';
+            return t.content.textContent.trim();
+        };
+        const show = (key, v) => (fieldDef(key)?.date ? formatDisplayDate(v) : v ?? '');
+        const out = [];
+        for (const job of reg.jobs) {
+            const old = savedJobs.get(job.id);
+            const changes = [];
+            if (!old) {
+                out.push({ title: `${job.name} (ID ${job.id})`, changes: [], note: 'Nyt registreringsjob.' });
+                continue;
+            }
+            if (old.name !== job.name) changes.push({ label: 'Jobnavn', before: old.name, after: job.name });
+            for (const sec of templateSections()) {
+                for (const f of sec.fields) {
+                    const a = old.fields[f.key] ?? '';
+                    const b = job.fields[f.key] ?? '';
+                    if (a !== b) changes.push({ label: f.label, before: show(f.key, a), after: show(f.key, b) });
+                }
+            }
+            if (text(old.note) !== text(job.note)) changes.push({ label: 'Note', before: text(old.note), after: text(job.note) });
+            if (changes.length) out.push({ title: `${job.name} (ID ${job.id})`, changes });
+        }
+        const groupText = groups => (groups || []).map(g => `Job ${g.jobIds.join(', ')}: ${text(g.html)}`).join(' · ');
+        const ga = groupText(saved.noteGroups);
+        const gb = groupText(reg.noteGroups);
+        if (ga !== gb) out.push({ title: 'Fælles noter', changes: [{ label: 'Fælles noter', before: ga, after: gb }] });
+        const oa = saved.jobs.map(j => j.id).join(', ');
+        const ob = reg.jobs.map(j => j.id).join(', ');
+        if (oa !== ob) out.push({ title: 'Rækkefølge i Registreringsjobs', changes: [{ label: 'Rækkefølge (ID)', before: oa, after: ob }] });
+        return out;
+    }
 
     return {
         isDirty: () => dirty,
         save,
+        getChanges,
         destroy: () => cleanups.forEach(fn => fn()),
     };
 }

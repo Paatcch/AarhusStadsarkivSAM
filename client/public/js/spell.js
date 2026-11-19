@@ -422,7 +422,10 @@ export function spellField(textarea) {
         textarea,
         errors: [],
         render() {
-            this.errors = misspelled(textarea.value);
+            // Et ord kontrolleres først når det er skrevet færdigt (man har trykket
+            // mellemrum eller forladt ordet) – ikke mens man er i gang med at skrive det.
+            const typing = this.typing && document.activeElement === textarea && textarea.selectionStart === textarea.selectionEnd ? textarea.selectionStart : -1;
+            this.errors = misspelled(textarea.value).filter(e => e.end !== typing);
             const value = textarea.value;
             const parts = [];
             let pos = 0;
@@ -436,10 +439,23 @@ export function spellField(textarea) {
         },
     };
     live.add(field);
-    textarea.addEventListener('input', () => {
+    textarea.addEventListener('input', e => {
         closeMenu();
+        // Kun når brugeren selv skriver, venter vi med at kontrollere det aktuelle ord.
+        field.typing = e.isTrusted !== false && e.inputType !== undefined && e.inputType.startsWith('insert') && !e.inputType.includes('Paste');
         field.render();
     });
+    // Når markøren forlader ordet (felt forladt, klik eller piletaster), kontrolleres det også.
+    const stopTyping = () => {
+        if (!field.typing) return;
+        field.typing = false;
+        field.render();
+    };
+    textarea.addEventListener('blur', stopTyping);
+    textarea.addEventListener('keyup', e => {
+        if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'Enter') stopTyping();
+    });
+    textarea.addEventListener('mousedown', stopTyping);
     textarea.addEventListener('click', e => {
         if (e.button !== 0 || textarea.readOnly) return;
         const s = textarea.selectionStart;

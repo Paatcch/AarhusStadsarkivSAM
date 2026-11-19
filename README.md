@@ -5,8 +5,9 @@
 With Docker (no local Java needed):
 
 ```
-docker build -t stads-prototype .
-docker run --rm -p 8080:8080 stads-prototype
+ docker stop crazy_moore
+>> docker build -t stads-prototype .
+>> docker run --rm -p 8080:8080 stads-prototype
 ```
 
 Then open http://localhost:8080.

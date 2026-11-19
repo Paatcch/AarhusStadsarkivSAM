@@ -1,110 +1,100 @@
-// Datofelt som "Datering" på aarhusarkivet.dk/search: tre små felter – år (4
-// cifre), måned og dag – og datoen skal ligge mellem år 1200 og i dag.
-// Værdien gemmes som "ÅÅÅÅ", "ÅÅÅÅ-MM" eller "ÅÅÅÅ-MM-DD" i et skjult felt.
+// Datofelt: ét felt hvor man skriver "dag-måned-år" (dd-mm-åååå), jf. SPEC.md.
+// Som Datering på aarhusarkivet.dk må datoen ligge mellem år 1200 og i dag, og
+// man kan nøjes med år (åååå) eller måned og år (mm-åååå).
+//
+// Værdien gemmes internt som ÅÅÅÅ, ÅÅÅÅ-MM eller ÅÅÅÅ-MM-DD (så den kan sorteres),
+// men vises og skrives som dag-måned-år.
 
 import { h } from './util.js';
 
 export const MIN_YEAR = 1200;
+const pad = n => String(n).padStart(2, '0');
 
-// Eksempler som i søgefeltet på aarhusarkivet.dk
-const PLACEHOLDERS = { from: ['1600', '01', '01'], to: ['2020', '12', '31'] };
-
-export function parseDate(value) {
-    const m = String(value || '').match(/^(\d{1,4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/);
-    return m ? [m[1] || '', m[2] || '', m[3] || ''] : [String(value || ''), '', ''];
+/** "31-12-1965" / "12-1965" / "1965" / "31121965" -> "1965-12-31" / "1965-12" / "1965". '' hvis tom, null hvis ugyldig. */
+export function parseDisplayDate(text) {
+    const s = String(text ?? '').trim().replace(/[./\s]+/g, '-');
+    if (!s) return '';
+    let m;
+    if ((m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/))) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    if ((m = s.match(/^(\d{2})(\d{2})(\d{4})$/))) return `${m[3]}-${m[2]}-${m[1]}`;
+    if ((m = s.match(/^(\d{1,2})-(\d{4})$/))) return `${m[2]}-${pad(m[1])}`;
+    if ((m = s.match(/^(\d{4})$/))) return m[1];
+    if ((m = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/))) return m[3] ? `${m[1]}-${pad(m[2])}-${pad(m[3])}` : `${m[1]}-${pad(m[2])}`;
+    return null;
 }
 
-export function composeDate([y, m, d]) {
-    if (!y) return '';
-    const p = s => s.padStart(2, '0');
-    return m ? (d ? `${y}-${p(m)}-${p(d)}` : `${y}-${p(m)}`) : y;
+/** "1965-12-31" -> "31-12-1965", "1965-12" -> "12-1965", "1965" -> "1965". Andet vises uændret. */
+export function formatDisplayDate(iso) {
+    const s = String(iso ?? '');
+    let m;
+    if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) return `${m[3]}-${m[2]}-${m[1]}`;
+    if ((m = s.match(/^(\d{4})-(\d{2})$/))) return `${m[2]}-${m[1]}`;
+    return s;
 }
 
-/** Fejltekst eller '' hvis datoen er gyldig (tom dato er ikke en fejl her). */
-export function validateDate([y, m, d]) {
-    if (!y && !m && !d) return '';
+/** Fejltekst for en (intern) dato, eller '' hvis den er gyldig eller tom. */
+export function validateDate(iso) {
+    if (!iso) return '';
+    const m = String(iso).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
+    if (!m) return 'Skriv datoen som dag-måned-år, fx 31-12-1965.';
     const now = new Date();
-    if (!/^\d{4}$/.test(y)) return 'Skriv årstallet med fire cifre.';
-    const year = Number(y);
+    const year = Number(m[1]);
     if (year < MIN_YEAR || year > now.getFullYear()) return `Året skal ligge mellem ${MIN_YEAR} og ${now.getFullYear()}.`;
-    if (!m && d) return 'Skriv også en måned.';
-    if (m && (Number(m) < 1 || Number(m) > 12)) return 'Måneden skal være mellem 1 og 12.';
-    if (d) {
-        const days = new Date(year, Number(m), 0).getDate();
-        if (Number(d) < 1 || Number(d) > days) return `Dagen skal være mellem 1 og ${days}.`;
+    if (m[2] && (Number(m[2]) < 1 || Number(m[2]) > 12)) return 'Måneden skal være mellem 1 og 12.';
+    if (m[3]) {
+        const days = new Date(year, Number(m[2]), 0).getDate();
+        if (Number(m[3]) < 1 || Number(m[3]) > days) return `Dagen skal være mellem 1 og ${days}.`;
     }
-    const date = new Date(year, m ? Number(m) - 1 : 0, d ? Number(d) : 1);
-    if (date > now) return 'Datoen må ikke ligge i fremtiden.';
+    if (new Date(year, m[2] ? Number(m[2]) - 1 : 0, m[3] ? Number(m[3]) : 1) > now) return 'Datoen må ikke ligge i fremtiden.';
     return '';
 }
 
 /**
- * hidden: skjult <input>, som bærer den samlede værdi (og 'input'-events).
- * kind: 'from' (startdato) eller 'to' (slutdato). id sættes på årsfeltet.
+ * hidden: skjult <input>, som bærer den interne værdi (og sender 'input'-events).
+ * Returnerer feltet. id sættes på tekstfeltet (så labelen peger på det).
  */
-export function dateField(hidden, { kind = 'from', id, mixed = false, required = false } = {}) {
-    const ph = PLACEHOLDERS[kind];
-    const mk = (cls, max, label, i) =>
-        h('input', {
-            type: 'text',
-            inputmode: 'numeric',
-            class: `date-part ${cls}`,
-            maxlength: String(max),
-            placeholder: ph[i],
-            'aria-label': label,
-            autocomplete: 'off',
-            spellcheck: 'false',
-        });
-    const year = mk('date-year', 4, 'År', 0);
-    const month = mk('date-month', 2, 'Måned', 1);
-    const day = mk('date-day', 2, 'Dag', 2);
-    if (id) year.id = id;
-    if (required) year.setAttribute('aria-required', 'true');
-    const parts = [year, month, day];
+export function dateField(hidden, { id, mixed = false, required = false } = {}) {
+    const PH = 'dd-mm-åååå';
+    const input = h('input', {
+        type: 'text',
+        class: 'date-input',
+        inputmode: 'numeric',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        placeholder: PH,
+        'aria-label': 'Dato (dag-måned-år)',
+    });
+    if (id) input.id = id;
+    if (required) input.setAttribute('aria-required', 'true');
     const msg = h('div', { class: 'date-msg', role: 'alert' });
-    const row = h('div', { class: 'date-row' }, year, h('span', { class: 'date-sep', 'aria-hidden': 'true' }, '-'), month, h('span', { class: 'date-sep', 'aria-hidden': 'true' }, '-'), day);
-    // Samme hjælpetekst som på aarhusarkivet.dk
-    const box = h('div', { class: 'date-form', title: `Datoen skal være mellem ${MIN_YEAR} og den aktuelle dato.` }, row, hidden, msg);
+    const box = h('div', { class: 'date-form', title: `Skriv dag-måned-år. Datoen skal være mellem ${MIN_YEAR} og den aktuelle dato.` }, input, hidden, msg);
 
-    function validate() {
-        const err = validateDate(parts.map(p => p.value));
+    function check(showFormatError) {
+        const iso = parseDisplayDate(input.value);
+        const err = iso === null ? (showFormatError ? 'Skriv datoen som dag-måned-år, fx 31-12-1965.' : '') : validateDate(iso);
         box.classList.toggle('invalid', !!err);
+        input.setAttribute('aria-invalid', String(!!err));
         msg.textContent = err;
-        parts.forEach(p => p.setAttribute('aria-invalid', String(!!err)));
+        return iso;
     }
 
     box.dateRender = (isMixed = false) => {
-        const vals = parseDate(hidden.value);
-        parts.forEach((p, i) => {
-            p.value = vals[i];
-            p.placeholder = isMixed ? (i === 0 ? 'forskellig' : '') : ph[i];
-        });
+        input.value = formatDisplayDate(hidden.value);
+        input.placeholder = isMixed ? 'forskellig' : PH;
         box.classList.toggle('mixed', isMixed);
-        validate();
+        check(true);
     };
 
-    parts.forEach((p, i) => {
-        p.addEventListener('input', () => {
-            p.value = p.value.replace(/\D/g, '');
-            if (box.classList.contains('mixed')) {
-                box.classList.remove('mixed');
-                parts.forEach((q, j) => (q.placeholder = ph[j]));
-            }
-            hidden.value = composeDate(parts.map(q => q.value));
-            validate();
-            hidden.dispatchEvent(new Event('input', { bubbles: true }));
-            // Hop videre når feltet er fyldt ud
-            if (p.value.length === Number(p.maxLength) && parts[i + 1] && document.activeElement === p) parts[i + 1].focus();
-        });
-        p.addEventListener('keydown', e => {
-            if (e.key === 'Backspace' && !p.value && parts[i - 1]) {
-                e.preventDefault();
-                parts[i - 1].focus();
-            } else if ((e.key === '-' || e.key === '/' || e.key === '.') && parts[i + 1]) {
-                e.preventDefault();
-                parts[i + 1].focus();
-            }
-        });
+    input.addEventListener('input', () => {
+        input.placeholder = PH;
+        const iso = check(false);
+        // Gyldig dato gemmes i det interne format; ellers gemmes teksten som den er (intet går tabt).
+        hidden.value = iso === null ? input.value.trim() : iso;
+        hidden.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    input.addEventListener('blur', () => {
+        const iso = check(true);
+        if (iso) input.value = formatDisplayDate(iso); // fx "1.3.1965" -> "01-03-1965"
     });
 
     box.dateRender(mixed);

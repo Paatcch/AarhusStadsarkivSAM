@@ -23,6 +23,12 @@ export const icons = {
     minimize: s('<path d="M6 18h12"/>'),
     maximize: s('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'),
     close: s('<path d="M6 6l12 12M18 6L6 18"/>'),
+    undo: s('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+    redo: s('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
+    // Fortryd/gentag af rækkefølgen i jobs-listen: pil + listelinjer, så de kan skelnes fra felt-fortryd
+    orderUndo: s('<path d="M7 11 3 7l4-4"/><path d="M3 7h9a4 4 0 0 1 4 4"/><path d="M11 15h10M11 19h10M15 11h6"/>'),
+    orderRedo: s('<path d="m17 11 4-4-4-4"/><path d="M21 7h-9a4 4 0 0 0-4 4"/><path d="M3 15h10M3 19h10M3 11h6"/>'),
+    sort: s('<path d="M7 4v16"/><path d="m3 16 4 4 4-4"/><path d="M17 20V4"/><path d="m13 8 4-4 4 4"/>'),
     list: s('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1" fill="currentColor"/>'),
     note: s('<path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M14.5 3.5V8h4.5"/><path d="M9 12h6M9 15.5h6"/>'),
     external: s('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),

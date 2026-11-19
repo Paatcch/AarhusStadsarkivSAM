@@ -49,6 +49,7 @@ export function getRegistrations() {
                 persist();
                 continue;
             }
+            if (extra.key !== 'Jens Jensen') continue; // resten gælder kun testregistreringen
             // Administrations-felterne udfyldes også i data der allerede er gemt (kun tomme felter).
             let changed = false;
             for (const job of existing.jobs) {
@@ -125,7 +126,96 @@ function extraRegistrations() {
                 },
             ],
         },
+        // Færdige registreringer, der har passeret korrektur. De vises ikke under
+        // fanerne, men kan genåbnes via Registreringssedler › Genåbn registreringsseddel.
+        ...[
+            ['faerdig-1', 'Aarhus Arbejderforening', '2025-09-02', '91+00250', 'TNK', 9, 'dok'],
+            ['faerdig-2', 'Frederiksbjerg Lokalhistoriske Samling', '2025-10-14', '91+00262', 'CJK', 6, 'foto'],
+        ].map(([key, title, created, id, owner, count, kind], i) => ({
+            key,
+            title,
+            created,
+            id,
+            owner,
+            locked: false,
+            status: 'faerdig',
+            group: null,
+            jobs: makeJobs(count, { arkivskaber: title, kind, created, owner }, rng(4242 + i)),
+        })),
     ];
+}
+
+// ---------------------------------------------------------------- Registreringssedler
+
+/** Næste ledige registreringsID i formatet 91+00000. */
+export function nextRegistrationId() {
+    const max = Math.max(0, ...getRegistrations().map(r => Number(String(r.id).split('+')[1]) || 0));
+    return `91+${String(max + 1).padStart(5, '0')}`;
+}
+
+/**
+ * Opretter en registreringsseddel (jf. SAM-manualen) – den vises derefter under
+ * "Alle registreringer" (og "Mine registreringer" for ejeren).
+ */
+export function createRegistration({ seddel, createJob, jobName, jobType }, user) {
+    const regs = getRegistrations();
+    const id = nextRegistrationId();
+    let key = `seddel-${id.replace('+', '-')}`;
+    while (regs.some(r => r.key === key)) key += '-1';
+    const created = seddel.registreringsdato || new Date().toISOString().slice(0, 10);
+    const now = new Date().toISOString().slice(0, 10);
+    const reg = {
+        key,
+        title: (createJob && jobName) || seddel.arkivskaber || 'Ny registreringsseddel',
+        created,
+        id,
+        owner: user.id,
+        locked: false,
+        status: 'aktiv',
+        group: null,
+        jobType: jobType || 'Normal',
+        seddel: { ...seddel, registreringsID: id },
+        jobs: createJob
+            ? [
+                  {
+                      id: 1,
+                      name: jobName,
+                      fields: { arkivskaber: seddel.arkivskaber || '', oprettelsesdato: now, oprettetAf: user.id, opdateringsdato: now, opdateretAf: user.id },
+                      file: null,
+                  },
+              ]
+            : [],
+    };
+    regs.unshift(reg);
+    persist();
+    return reg;
+}
+
+/** Find en registreringsseddel ud fra registreringsID (fx "91+00250", "9100250" eller "250"). */
+export function findRegistrationById(input) {
+    const digits = String(input || '').replace(/\D/g, '');
+    if (!digits) return null;
+    const regs = getRegistrations();
+    const exact = regs.find(r => String(r.id).replace(/\D/g, '') === digits);
+    if (exact) return exact;
+    const n = Number(digits);
+    const hits = regs.filter(r => Number(String(r.id).split('+')[1]) === n);
+    return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * Genåbner en færdig registreringsseddel (har passeret korrektur).
+ * Returnerer { reg } eller { error }.
+ */
+export function reopenRegistration(input) {
+    const reg = findRegistrationById(input);
+    if (!reg) return { error: 'Der findes ingen registreringsseddel med det registreringsID.' };
+    if (reg.status === 'korrektur') return { error: `Registreringsseddel ${reg.id} er stadig i korrektur og kan ikke genåbnes endnu.` };
+    if (reg.status !== 'faerdig') return { error: `Registreringsseddel ${reg.id} er ikke færdiggjort – den ligger allerede under Aktuelle jobs.` };
+    reg.status = 'aktiv';
+    reg.reopened = new Date().toISOString().slice(0, 10);
+    persist();
+    return { reg };
 }
 
 function migrateOldValues(regs) {
@@ -153,6 +243,14 @@ export function saveRegistration(reg) {
     const i = list.findIndex(r => r.key === reg.key);
     if (i >= 0) list[i] = reg;
     else list.push(reg);
+    persist();
+}
+
+/** Husker hvornår jobs sidst blev åbnet ("Sidst åbnet"-sortering) – gemmes med det samme. */
+export function markJobsOpened(regKey, ids, time = Date.now()) {
+    const reg = getRegistration(regKey);
+    if (!reg) return;
+    for (const j of reg.jobs) if (ids.includes(j.id)) j.openedAt = time;
     persist();
 }
 

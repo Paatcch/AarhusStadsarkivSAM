@@ -15,7 +15,7 @@ const COLUMNS = [
     { key: 'created', label: 'Oprettet' },
     { key: 'id', label: 'ID' },
     { key: 'owner', label: 'Ejer' },
-    { key: 'jobs', label: 'Jobs' },
+    { key: 'jobs', label: 'Antal' },
     { key: 'locked', label: 'Låst', icon: true },
 ];
 
@@ -34,6 +34,25 @@ const state = {
 export function renderJobsPage(root, { user, navigate }) {
     const regs = getRegistrations();
     let removeOutside = null;
+
+    // Efter "Opret" eller "Genåbn registreringsseddel": vis og markér registreringen.
+    const ny = (location.hash.match(/[?&]ny=([^&]+)/) || [])[1];
+    let justCreated = null;
+    if (ny) {
+        justCreated = regs.find(r => r.key === decodeURIComponent(ny)) || null;
+        if (justCreated) {
+            state.tab = justCreated.owner === user.id ? 'mine' : 'alle';
+            state.selected = justCreated.key;
+            state.query = '';
+            state.owners = '';
+            if (justCreated.group) state.expanded.add(justCreated.group);
+            setTimeout(() => {
+                root.querySelector(`.tr[data-key="${CSS.escape(justCreated.key)}"]`)?.scrollIntoView({ block: 'center' });
+                toast(justCreated.reopened ? `Registreringsseddel ${justCreated.id} er genåbnet` : `Registreringsseddel ${justCreated.id} er oprettet`);
+            });
+        }
+        history.replaceState(null, '', '#/');
+    }
 
     // ------------------------------------------------------------ Søgning og filter
     const searchInput = h('input', {
@@ -284,7 +303,8 @@ export function renderJobsPage(root, { user, navigate }) {
     // ------------------------------------------------------------ Data
     function inTab(r) {
         if (state.tab === 'korrektur') return r.status === 'korrektur';
-        if (r.status === 'korrektur') return false;
+        // Færdige registreringer (efter korrektur) vises ikke – de kan genåbnes via Registreringssedler.
+        if (r.status !== 'aktiv') return false;
         // "Alle registreringer" viser både brugerens egne og andres.
         return state.tab === 'mine' ? r.owner === user.id : true;
     }

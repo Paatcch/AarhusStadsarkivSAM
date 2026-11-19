@@ -11,7 +11,7 @@ This page should have three tabs that display the following:
 - all registrations that are finished and awaiting proofreading. This tab should be called “Korrektur”
 
 Registrations are displayed in the following format:
-Title \| Date of creation \| ID \| Owner \| \# of jobs \| Locked-status
+Title \| Date of creation \| ID \| Owner \| “antal” \| Locked-status
 This format is also used in the header above the registrations
 The registrations are displayed in a table-like format, as shown in the images
 
@@ -57,6 +57,25 @@ When clicked the design should adhere to image 2 displaying the box showing the 
 - button 1 is the settings button but it should not have any functionality other than a hover over it should give it a darker hue (same as for the header)
 - button 2 is the log out button, should also not have any functionality other than a hover like button 1 and that the text should turn white as well when hover
 
+### Settings
+
+The settings tab should have features like:
+
+- View your name. however not able to change unless your admin
+- edit templates: Templates are the order of the ‘registreringsskema’ so you should be able to change the order of the fields and the navigation titles and order. you should also be able to hide and unhide fields that are not required. the user should also be able to save different templates.
+
+## Registrerings sedler
+
+Under menuen registrerings sedler skal der være en drop down menu. I menuen skal der være "genåbn registreringsseddel" og “opret registreringsseddel"
+
+### Genåbn registreringsseddel
+
+Skal åbne en pop up hvor man kan man kan indtaste et job id som allerede er færdiggjort og har passeret korrektur
+
+### Opret registreringsseddel
+
+En side hvor man kan indtaste basale informationer om registrering sedlen for info følg sam-guide. Efter at opfylde basale information skal man kunne trykke opret og så ville den dukke op i alle registreringer.
+
 # Registreringsskema-page
 
 Designet over siden kan ses i mappen “design-images” på “image 5”. I den vestre side (ca. ⅔) er registreringsskemaet (også kaldt skema). Her indsætter brugeren værdierne i de forskellige felter en registrering består af. Til højre øverst er “Registreringsjobs” som er en liste med de forskellige registreringsjobs, som hver har et skema tilknyttet. Til højre nederst, er der forskellige tools (Navigation, Værktøj, Noter, Opret entitet og en burger menu(til at udvide, så man kan se flere muligheder)).
@@ -69,10 +88,9 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 - Hver registreringsjob har et navn (til venstre) og et id (højre). Man skal kunne ændre navnet ved at dobbeltklikke på navnet. ID skal være unikt og stigende.
 - Når musen hover over en af registreringsjobene bliver den formateret på samme måde som nr 12 (blå). Når musen ikke længere hover over den bliver den hvid igen, som de andre.
 - I søgefeltet kan man fritekstsøge efter navnet (eksempel job navn) eller ID’et.
-- Trykker man på et registeringsjob toggles den mellem valgt (blå) og uvalgt (hvid).
-- Der kan være valgt flere registeringsjob på samme tid. Denne funktion fungerer ved at når man bare trykker, vælger man kun en ad gangen. Hvis man så holder shift nede kan man vælge flere på samme tid. Har man markeret et job og man så holder ctrl nede mens man trykker på et job længere nede, markeres alle jobs mellem de to jobs.
+- Der kan være valgt flere registeringsjob på samme tid. Denne funktion fungerer ved at når man bare trykker, vælger man kun en ad gangen. Hvis man så holder ctrl nede, kan man vælge flere på samme tid. Har man markeret et job og man så holder shift nede mens man trykker på et job længere nede, markeres alle jobs mellem de to jobs.
 - Hvis flere registeringsjobs er valgt, er ét skema synligt til venstre. Hvis et felt er ens i alle registeringer som er valgt (f.eks. hvis startdatoerne er ens) skal denne værdi blive stående i feltet. Hvis de er forskellige, skal der stå “forskellig” i feltet. This is determined field by field.
-- Venstreklik på overskriften (Registreringsjobs) og der kommer en mulighed op med at “marker alle jobs”. Når man holder musen hen over skal den blive mere intens og når den er mere intens, skal den farve ikke ramme venstre side af registrerings job menuen.
+- Venstreklik på overskriften (Registreringsjobs) og der kommer en mulighed op med at “marker alle jobs” og fjern markering fra alle jobs (denne mulighed skal kun være tilgængelig hvis der er mindst 1 markeret). Når man holder musen hen over skal den blive mere intens og når den er mere intens, skal den farve ikke ramme venstre side af registrerings job menuen.
 - Man skal kunne tage fat i dette vindue til venstre og så kunne trække den til venstre/højre for at kunne få den til at fylde mindre eller mere på siden. Dette skal også påvirke Tools menuen. Så når jeg trækker, bliver begge ting lige store.
 - Jeg skal kunne rykke rundt på de forskellige jobs placering i listen. Dette skal ikke ændre på jobets ID (eks når jeg rykker job 9 øverst, vil rækkefølgen være 9, 1, 2, …)
 - Når vinduet bliver helt lille så er alle menuer står oven i hinanden. Så skal jeg kunne rykke registeringsjobs menuen op og ned for så jeg kan kontrollere hvor meget den fylder. Dette skal foregå dynamisk med tool menu så hvis tools menuen fx fylder 5% inden man trækker, skal den efter også fylde 5% af den nye størrelse. Til sidst skal man (når vinduet er denne størrelse) ikke kunne manipulere denne menu og tools menuen fra side til side.
@@ -94,7 +112,7 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 
 - Forneden er der de tabs vi har med deres funktionalitet (hvis blank efterlad uden funktionalitet)
 - Navigation tab:
-  - Her kan brugeren trykke på titlerne (Beskrivelse, Omhandler, Administration, Rettigheder), og så hopper registreringsskemaet hen til det afsnit. Man kan også folde en titel ud og så kan man vælge mellem alle felter, som tilhører den titel. Man kan folde den op igen ved at trykke den lille pil i toppen til højre af boksen.
+  - Her kan brugeren trykke på titlerne (Beskrivelse, Omhandler, Administration, Rettigheder), og så hopper registreringsskemaet hen til det afsnit.
 - Notes tab:
   - Her skal du kunne skrive noter til specifikke jobs.
   - Hvis jeg klikker på et job skrives noten til det job specifikt
@@ -107,6 +125,7 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
   - Når man klikke på boksen skal musemarkøren være længst til venstre når kassen er tom.
   - Når man skal skrive med bold, italic, underline skal man kunne bruge et shortcut og ikonet skal redigere med det samme når den er aktiveret / deaktiveret
 - Værktøj tab:
+  - Add a tool that unhides all the hidden fields if the user had any hidden in the template they are using.
 - Opret entitet tab:
 - Grupper tab:
 - Hjælp tab:
@@ -114,25 +133,42 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
 **Header:**
 Den hvide header under den blå (som altid er tilstede), skal altid være synlig inde på registeringsskemasiden.
 
-- At trykke på det 1\. ikon (længst til venstre) lukker registeringsskemasiden og åbner “Aktuelle Jobs” siden. Hvis registreringen ikke er gemt kommer et pop-up op (i samme designstil som resten af billederne i DesignImages), som spørger brugeren om de vil gemme.
+- At trykke på det 1\. ikon (længst til venstre) lukker registreringsskema siden og åbner “Aktuelle Jobs” siden. Hvis registreringen ikke er gemt kommer et pop-up op (i samme designstil som resten af billederne i DesignImages), som spørger brugeren om de vil gemme. (den skal inkludere en knap “se detaljer” som viser hvilke registrerings job og felter bliver ændret. hvad det var før og hvad det er efter)
 - At trykke på det 2\. ikon gemmer registreringen og alle dens tilhørende skemaer.
 - At trykke på det 3\. ikon gør ikke noget
 - At trykke på det 4\. ikon gør ikke noget
+- At trykke på det 5\. ikon laver en undo på det nuværende registreringsskema i felterne (ctrl \+ z) skal være shore cuttet for at undo
+- at trykke på det 6\. ikon er en redo knap der dukker op hvis du har trykket undo (ctrl \+ y) skal være shortcut for redo
+
+Menu for registrerings job
+
+- Der skal være 1 undo og redo knap mere i headeren over registrerings job listen den skal ligne op med registrerignsjob menuen og adskilt fra de andre med en streg denne menu skal også være hvid baggrund som resten af headeren. den skal undo rækkefølge ændringer brugeren har lavet i registrerings job listen. redo knappen her skal altid være synlig men indikere at den ikke kan bruges hvis der ikke er noget at redo.
+- tilføj en sorter knap det skal give mulighed for at sortere registrerings job efter:
+  - navn stigende
+  - navn faldene
+  - id stigende
+  - id faldene
+  - sidst ændret
+  - sidst åbne
+  - Efter felt (her kan du vælge at sortere efter registrerings skema felt så alle med det samme felt eller forskellige felter. der skal også kunne vælge flere felter på samme tid så hvis den har det ene eller det andet it feltet. Fallback på id).
 
 **Registreringsskema (også bare kaldt skema):**
 
 - Se SAM manualen (som kan findes i mappen samGuide) for hvilke felter der skal være i skemaet, i hvilken rækkefølge og hvilke der er obligatoriske
 - Her kan brugeren indtaste værdier i felterne.
 - Hvis feltet er obligatorisk er kanten rød
+- Når der er skrevet i et obligatorisk felt skal kanten blive den samme grå som de “ikke-obligatoriske”.
 - Skemaet er opdelt i afsnit (Beskrivelse, Omhandler, Administration, Rettigheder), som visuelt er opdelt med et fade, som vises over afsnitsoverskriften “Omhandler”.
 - I toppen er en sticky header med en oversigt over det valgte skema. Den har job navnet og ID, samt et preview af billedet, hvis registreringen omhandler billeder (den kan vises som en grå boks for nu). Den er sticky så den bliver i toppen af skemaet selvom brugeren scroller. Hvis de trykker på den lille pil, foldes den op, hvilket kan ses på image 6\.
 - Der er to størrelser på felter; stor som står på en linje for sig, og lille hvor to står ved siden af hinanden. Hvis de står ved siden af hinanden, skal de have en naturlig sammenhæng og have små værdier (f.eks. start og slut dato) ellers skal feltet være stort.
 - Hvis teksten man skriver i et felt kommer hen til højre side af feltet, skal feltet gøres højere, så der er plads til teksten (ligesom i Titel 5 på image 5\)
-- Der skal tilføjes en dansk stavekontrol som for nu kun tjekker om ordene er stavet forkert og hvis de er tilføjer en rød squickly line nedenunder. Hvis man venstreklikker over ordet skal man kunne se nogle forslag på korrekt stavemåde inklusiv en knap til ignorer som skal ignorere alle de samme ord på kun den registrering og for den bruger og en knap til tilføj til personlig ordbog som skal ignorere den i alle job registreringer og på tværs af jobs for den bruger (tilføj til ordbog knappen skal ikke have funktionalitet lige nu)
+- Der skal tilføjes en dansk stavekontrol som for nu kun tjekker om ordene er stavet forkert efter man har skrevet ordet færdig og trykket mellemrum, og hvis de er tilføjer en rød squickly line nedenunder. Hvis man venstreklikker over ordet skal man kunne se nogle forslag på korrekt stavemåde inklusiv en knap til ignorer som skal ignorere alle de samme ord på kun den registrering og for den bruger og en knap til tilføj til personlig ordbog som skal ignorere den i alle job registreringer og på tværs af jobs for den bruger (tilføj til ordbog knappen skal ikke have funktionalitet lige nu)
 - De menuer der har en drop down menu skal ikke bruge den indbyggede browser dropdown, men derimod en dropdown ligesom VS Code. Når man begynder at skrive i feltet, ville den finde den bedste match. Stilen skal være det samme som resten af programmet. Menuen skal forsvinde når man scroller og tekstfeltet ikke er synlig mere, og genåbne når tekstfeltet bliver synlig igen, medmindre man ikke har cursorerne i feltet mere.
 - Boksen “Filvisning” skal benyttes til at vise et preview af, hvad end job man arbejder på. Så fx arbejder man på et billede, skal det indeholde et thumbnail af dette billede, er det en tekst skal man kunne se et thumbnail at teksten osv. Derudover hvis man klikker på det, skal det være muligt at se en forstørret version af billedet. Hvis det er en tekst, skal den åbne pdf, eller den filtype det er.
 - Boksen “Filvisning” skal kun være der hvis der er en fil at vise. Derudover hvis der er en fil som skal vises skal man kun kunne se filen og ikke nogen grå baggrund eller boks rundt om den.
 - Man skal også kunne klikke på filen for forstørret format og så have en knap ved siden af krydset der åbner filen i nyt vindue. Når den er i et nyt vindue og du klikker på et andet registrerings job ville filen følge det registrerings job man er på automatisk.
+- Start og slut dato skal begge følge denne opsætning.
+  - Det skal være et felt, hvor man skriver “dag-måned-år” i feltet.
 
 
 
@@ -162,4 +198,6 @@ In order to set up the server we will be using Gradle and Java where you should 
   - Emne \= Emnekategori
   - Tilgængelighed \= Tilgængelighed
   - Ophavsretstatus \= Brug af materialer
-  - Startdato / slutdato \= Datering 
+  - Startdato / slutdato \= Datering
+
+- look in the top header that is shown on all pages where “Aktuelle jobs”, “Registeringssedler”, “Meta data” & “Admin panel” are placed. Here you should remove “Meta data” & “Admin panel”.

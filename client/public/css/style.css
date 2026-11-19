@@ -106,6 +106,40 @@ button { cursor: pointer; }
 }
 .topnav-link:hover { background: var(--bar-hover); }
 
+/* Registeringssedler: knap med rulleliste */
+.topnav-item { position: relative; display: flex; }
+button.topnav-link { border: 0; background: transparent; font-family: inherit; cursor: pointer; gap: 6px; }
+.topnav-caret { font-size: 12px; opacity: 0.85; }
+.topnav-drop.open { background: var(--bar-hover); }
+.topnav-drop.open .topnav-caret { transform: scaleY(-1); }
+.topnav-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 70;
+    min-width: 250px;
+    padding: 6px;
+    background: var(--white);
+    border: 1px solid var(--mid-gray);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--black) 14%, transparent);
+}
+.topnav-menu[hidden] { display: none; }
+.topnav-menu button {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--black);
+    font-size: 15px;
+    text-align: left;
+    white-space: nowrap;
+}
+.topnav-menu button:hover, .topnav-menu button:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+
 .topbar-right { display: flex; align-items: stretch; position: relative; }
 
 .user-wrap { display: flex; }
@@ -481,15 +515,31 @@ button { cursor: pointer; }
 /* ================================================================ Registreringsskema */
 
 /* Hvid header med ikoner (image 5) – altid synlig */
+/* Samme kolonnedeling som siden nedenunder, så knapperne til jobs-listen står
+   præcis over Registreringsjobs (også når kanten trækkes). */
 .skema-header {
     flex: none;
     height: 32px;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, var(--side-w, 34.25%), calc(100% - 320px));
     align-items: stretch;
     background: var(--white);
     border-bottom: 2px solid var(--dark-blue);
     z-index: 5;
 }
+.skema-tools { display: flex; align-items: stretch; min-width: 0; }
+
+/* Knapperne over Registreringsjobs: hvid baggrund som resten af headeren. De
+   starter præcis hvor Registreringsjobs-menuen starter, adskilt fra skemaets
+   knapper med en lodret streg. */
+.jobs-tools {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    background: var(--white);
+    border-left: 1px solid var(--dark-gray);
+}
+.jobs-tools .sort-btn[aria-expanded='true'] { background: var(--light-blue); color: var(--dark-blue); }
 .tool-icon {
     position: relative;
     min-width: 58px;
@@ -904,6 +954,11 @@ body.file-window { height: 100%; }
 .field.required input { border-color: var(--red); }
 .field.required textarea:focus,
 .field.required input:focus { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 15%, transparent); }
+/* Når et obligatorisk felt er udfyldt, får det samme grå kant som de andre felter */
+.field.required.filled textarea,
+.field.required.filled input { border-color: var(--mid-gray); }
+.field.required.filled textarea:focus,
+.field.required.filled input:focus { border-color: var(--dark-blue); box-shadow: 0 0 0 3px var(--light-blue); }
 
 .field.auto textarea { background: var(--light-gray); color: var(--dark-gray); cursor: default; }
 .field.auto textarea:focus { box-shadow: none; border-color: var(--mid-gray); }
@@ -972,14 +1027,10 @@ body.file-window { height: 100%; }
 
 /* ---------------------------------------------------------------- Datering (år / måned / dag)
    Som datofilteret på aarhusarkivet.dk/search */
-.date-row { display: flex; align-items: center; gap: 6px; }
-.field .date-part { min-width: 0; padding-left: 10px; padding-right: 10px; text-align: center; font-variant-numeric: tabular-nums; }
-.field .date-year { flex: 2 1 0; }
-.field .date-month, .field .date-day { flex: 1 1 0; }
-.date-sep { flex: none; color: var(--mid-gray); }
+.field .date-input { font-variant-numeric: tabular-nums; }
 .date-msg { min-height: 0; margin: 4px 0 0 18px; font-size: 13px; color: var(--red); }
 .date-msg:empty { display: none; }
-.field .date-form.invalid .date-part { border-color: var(--red); background: color-mix(in srgb, var(--red) 4%, var(--white)); }
+.field .date-form.invalid .date-input { border-color: var(--red); background: color-mix(in srgb, var(--red) 4%, var(--white)); }
 
 /* ---------------------------------------------------------------- Rulleliste (VS Code-stil) */
 .combo { position: relative; }
@@ -1608,4 +1659,175 @@ body.resize-row .tools-grip::after { opacity: 1; }
     .sticky-text { padding-top: 4px; }
     .sticky-summary { gap: 12px; }
     .modal-actions .btn { flex: 1 1 auto; }
+}
+
+/* ================================================================ Runde 6 */
+
+/* Header: fortryd/gentag, lodret streg, sortér */
+.tool-icon[hidden] { display: none; }
+.tool-icon:disabled { color: var(--mid-gray); cursor: default; }
+.tool-icon:disabled:hover { background: var(--white); color: var(--mid-gray); }
+.sort-wrap { position: relative; display: flex; }
+.sort-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 30;
+    width: max-content;
+    min-width: 210px;
+    max-width: min(360px, calc(100vw - 16px));
+    padding: 6px;
+    background: var(--white);
+    border: 1px solid var(--mid-gray);
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--black) 14%, transparent);
+}
+.sort-menu[hidden] { display: none; }
+.sort-item {
+    display: block;
+    width: 100%;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    font-size: 15px;
+}
+.sort-item:hover, .sort-item:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.sort-title { padding: 4px 6px; font-weight: 700; color: var(--dark-blue); }
+.sort-help { margin: 0 6px 8px; font-size: 13px; color: var(--dark-gray); white-space: normal; }
+.sort-checks { max-height: min(320px, 45vh); overflow-y: auto; padding: 0 6px; display: grid; gap: 2px; }
+.sort-check { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 2px 0; }
+.sort-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 6px 2px; }
+
+/* Felter der er skjult i skabelonen, men vises via Værktøj */
+.field.was-hidden label { color: var(--dark-blue); }
+.hidden-note { font-style: italic; color: var(--dark-gray); }
+
+/* Værktøj-fanen */
+.tool-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 460px; }
+.tool-heading { margin: 0; font-size: 18px; color: var(--dark-blue); }
+.tool-text { margin: 0; color: var(--dark-gray); line-height: 1.45; }
+.tool-link { color: var(--dark-blue); font-size: 14px; }
+
+/* Gem-dialog: "Se detaljer" */
+.modal.wide { width: min(760px, 100%); }
+.modal-spacer { flex: 1; }
+.save-details {
+    max-height: min(46vh, 420px);
+    overflow-y: auto;
+    margin: -8px 0 18px;
+    padding: 10px 12px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 10px;
+    background: var(--light-gray);
+}
+.diff-job + .diff-job { margin-top: 14px; }
+.diff-job h3 { margin: 0 0 6px; font-size: 15px; color: var(--dark-blue); }
+.diff-table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--white); }
+.diff-table th, .diff-table td { padding: 5px 8px; border: 1px solid var(--mid-gray); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.diff-table thead th { background: var(--light-blue); color: var(--dark-blue); }
+.diff-before { color: var(--dark-gray); text-decoration: line-through; text-decoration-color: var(--mid-gray); }
+.diff-after { color: var(--black); font-weight: 600; }
+.diff-empty { color: var(--mid-gray); font-weight: 400; }
+.diff-note { margin: 0; font-size: 14px; color: var(--dark-gray); }
+
+/* Indstillinger og Opret registreringsseddel */
+.settings { max-width: 1040px; padding: 32px var(--content-left) 64px; }
+.settings-title { margin: 0 0 18px; font-size: 30px; font-weight: 400; color: var(--black); }
+.settings-card {
+    margin-bottom: 20px;
+    padding: 18px 22px 20px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 14px;
+    background: var(--white);
+}
+.settings-card h2 { margin: 0 0 12px; font-size: 20px; font-weight: 600; color: var(--dark-blue); }
+.settings-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; max-width: 460px; }
+.settings-row label, .settings-label { font-size: 13px; color: var(--dark-gray); }
+.settings-value { font-size: 16px; color: var(--black); }
+.settings-help { margin: 0 0 12px; font-size: 14px; color: var(--dark-gray); line-height: 1.45; }
+.settings-input {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 12px;
+    background: var(--white);
+    font-size: 16px;
+}
+.settings-input:focus { outline: none; border-color: var(--dark-blue); box-shadow: 0 0 0 3px var(--light-blue); }
+.settings-input:disabled { background: var(--light-gray); color: var(--dark-gray); }
+textarea.settings-input { resize: vertical; }
+
+.tpl-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.tpl-side { display: flex; flex-direction: column; gap: 10px; }
+.tpl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--mid-gray); border-radius: 10px; overflow: hidden; }
+.tpl-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--light-gray); cursor: pointer; }
+.tpl-item:first-child { border-top: 0; }
+.tpl-item:hover { background: var(--light-gray); }
+.tpl-item.selected { background: var(--light-blue); color: var(--dark-blue); font-weight: 600; }
+.tpl-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tpl-badge { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--dark-blue); color: var(--white); font-size: 12px; font-weight: 600; }
+.tpl-sections { display: grid; gap: 14px; }
+.tpl-section { border: 1px solid var(--mid-gray); border-radius: 10px; padding: 10px 12px; }
+.tpl-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tpl-section-title { font-weight: 600; }
+.tpl-fields { list-style: none; margin: 0; padding: 0; }
+.tpl-field { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 8px; border-top: 1px solid var(--light-gray); }
+.tpl-field.is-hidden .tpl-field-label { color: var(--mid-gray); text-decoration: line-through; }
+.tpl-field-label { flex: 1; min-width: 0; }
+.tpl-req { color: var(--red); }
+.tpl-hide { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--dark-gray); }
+.tpl-arrows { display: flex; gap: 2px; }
+.tpl-arrow { width: 28px; height: 28px; padding: 0; border: 1px solid var(--mid-gray); border-radius: 6px; background: var(--white); color: var(--dark-gray); display: grid; place-items: center; font-size: 14px; }
+.tpl-arrow:hover:not(:disabled) { background: var(--light-blue); border-color: var(--dark-blue); color: var(--dark-blue); }
+.tpl-arrow:disabled { opacity: 0.35; cursor: default; }
+.tpl-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+.seddel-form { max-width: 900px; }
+.seddel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.seddel-field { display: flex; flex-direction: column; gap: 4px; }
+.seddel-field.wide { grid-column: 1 / -1; }
+.seddel-field label { font-size: 13px; color: var(--dark-gray); }
+.seddel-field.required .settings-input { border-color: var(--red); }
+.seddel-field.required.filled .settings-input { border-color: var(--mid-gray); }
+.seddel-field.required .settings-input:focus { border-color: var(--dark-blue); }
+.seddel-check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 16px; }
+.seddel-job { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px 20px; }
+.seddel-job.disabled { opacity: 0.5; }
+.seddel-errors { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--red); border-radius: 10px; background: color-mix(in srgb, var(--red) 5%, var(--white)); color: var(--red); }
+.seddel-errors ul { margin: 6px 0 0; padding-left: 20px; }
+.reopen-msg { min-height: 1.2em; margin: 8px 0 0; color: var(--red); font-size: 14px; }
+.modal .settings-input { margin-top: 4px; }
+
+@media (max-width: 820px) {
+    .topnav-item { flex-direction: column; }
+    .topnav-menu { position: static; min-width: 0; padding: 0 0 6px 14px; background: transparent; border: 0; box-shadow: none; }
+    .topnav-menu button { color: var(--white); }
+    .topnav-menu button:hover, .topnav-menu button:focus-visible { background: var(--bar-hover); color: var(--white); }
+    .topnav-drop { justify-content: flex-start; padding: 10px 18px; }
+}
+@media (max-width: 760px) {
+    .tpl-layout { grid-template-columns: 1fr; }
+    .seddel-grid, .seddel-job { grid-template-columns: 1fr; }
+    .settings { padding: 20px 16px 48px; }
+    /* Stablet: knapperne til jobs-listen står yderst til højre i headeren */
+    .skema-header { grid-template-columns: minmax(0, 1fr) auto; }
+    .jobs-tools { padding-left: 4px; }
+}
+@media (max-width: 480px) {
+    /* Kun ikoner i skemaets header på telefoner */
+    .tool-icon.with-text { font-size: 0; gap: 0; }
+    .tool-icon.with-text .icon { font-size: 18px; }
+    .tool-icon { min-width: 40px; padding: 0 8px; }
+}
+@media (max-width: 480px) {
+    /* Skabelon-editoren på telefoner */
+    .settings-card { padding: 14px 12px 16px; }
+    .tpl-section { padding: 8px; }
+    .tpl-field { flex-wrap: wrap; gap: 6px; padding-left: 4px; }
+    .tpl-field-label { flex-basis: 100%; }
+    .tpl-hide { margin-right: auto; }
 }
