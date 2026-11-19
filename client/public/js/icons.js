@@ -15,6 +15,8 @@ export const icons = {
     logout: s('<path d="M4 12h11"/><path d="M11 8l4 4-4 4"/><path d="M19 5v14"/>'),
     back: s('<path d="M14 4h4.5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/>'),
     save: s('<path d="M5 3.5h11.5l3 3V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v5h8v-5"/><rect x="7" y="13" width="10" height="7.5"/>'),
+    add: s('<path d="M12 5v14M5 12h14"/>'),
+    remove: s('<path d="M5 12h14"/>'),
     addDoc: s('<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/>'),
     exportDoc: s('<path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h9a1.5 1.5 0 0 0 1.5-1.5V17"/><path d="M13 3l4 4v3"/><path d="M11 13.5h10"/><path d="M18 10.5l3 3-3 3"/>'),
     swap:s('<path d="M4 8h14l-3.5-3.5"/><path d="M20 16H6l3.5 3.5"/>'),

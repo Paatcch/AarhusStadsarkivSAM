@@ -134,8 +134,20 @@ Den hvide header under den blå (som altid er tilstede), skal altid være synlig
 - Boksen “Filvisning” skal kun være der hvis der er en fil at vise. Derudover hvis der er en fil som skal vises skal man kun kunne se filen og ikke nogen grå baggrund eller boks rundt om den.
 - Man skal også kunne klikke på filen for forstørret format og så have en knap ved siden af krydset der åbner filen i nyt vindue. Når den er i et nyt vindue og du klikker på et andet registrerings job ville filen følge det registrerings job man er på automatisk.
 
-
-
+## Customizing the registreringsskema
+Users should be able to hide fields that they don't need. This is done by pressing a "minus" icon to the right of the field. Users are not able to remove required fields.
+Users are able to bring back fields that they have hidden by clicking a "plus" icon, which is placed in the toolbar to the right of the "save" icon. The fields that appear when clicking this icon are grouped in their initial groups.
+If the user hides a field which has text in it, the text is saved. Hiding a field should not delete it, it should just not show it. When a field is added back in, it has the same text/values that it had when it was hidden
+### Saving templates
+Users can save templates based on what fields they have hidden. Two buttons are added to the toolbar which also has the "save" icon, one with the text "Save Template" and the with the text "Add Template". 
+**Save Template**
+This button saves the current layout of fields, meaning which fields are hidden. The user is prompted to name the template, and it is then moved to a dropdown menu under the *Add Template* button.
+**Add Template**
+Adding a template to a registreringsskema hides the fields specified by the template.
+#### Generally about templates
+Saved templates are usable between registreringsskemaer. If a user makes a template, they can apply it to any registreringsskema.
+Templates are saved locally.
+The user should be able to delete templates in the drop-down menu under **Add Template**
 # Setting up server
 
 In order to set up the server we will be using Gradle and Java where you should use the java file in src/main/java to set up a server where everything for now is saved locally in the browser. Additionally make it work with the client files where the design and functionality is described above.

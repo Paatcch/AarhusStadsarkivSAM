@@ -10,6 +10,7 @@ const EKSEMPEL_EMNER = ['Kultur og fritid / Folkekultur og dagligdagsliv', 'Samf
 
 // v3: dokument-jobs har en PDF-fil til "Filvisning".
 const KEY = 'stads-prototype:registreringer:v3';
+const TEMPLATE_KEY = 'stads-prototype:skema-skabeloner:v1';
 let cache = null;
 
 try {
@@ -154,6 +155,33 @@ export function saveRegistration(reg) {
     if (i >= 0) list[i] = reg;
     else list.push(reg);
     persist();
+}
+
+function readSkemaTemplates() {
+    const raw = localStorage.getItem(TEMPLATE_KEY);
+    if (!raw) return [];
+    const stored = JSON.parse(raw);
+    const valid = templates => (Array.isArray(templates) ? templates.filter(t => t && typeof t.name === 'string' && Array.isArray(t.hiddenFields)) : []);
+    if (Array.isArray(stored)) return valid(stored);
+    if (!stored || typeof stored !== 'object') throw new Error('Ugyldige skabelondata');
+    // Older per-job templates are migrated to the shared template list.
+    return Object.values(stored).flatMap(byJob =>
+        byJob && typeof byJob === 'object' && !Array.isArray(byJob) ? Object.values(byJob).flatMap(valid) : [],
+    );
+}
+
+export function getSkemaTemplates() {
+    try {
+        return readSkemaTemplates();
+    } catch {
+        return [];
+    }
+}
+
+export function saveSkemaTemplate(template) {
+    const templates = readSkemaTemplates();
+    templates.push(template);
+    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
 }
 
 export function resetData() {

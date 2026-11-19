@@ -6,7 +6,7 @@
 
 import { h, norm, onOutsideClick, today, toast } from '../util.js';
 import { icons } from '../icons.js';
-import { getRegistration, saveRegistration, canOpenRegistration } from '../store.js';
+import { getRegistration, saveRegistration, canOpenRegistration, getSkemaTemplates, saveSkemaTemplate } from '../store.js';
 import { SECTIONS } from '../schema.js';
 import { spellField, closeSpellMenu, setSpellContext } from '../spell.js';
 import { combobox } from '../combo.js';
@@ -75,14 +75,129 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     // 1. ikon lukker siden, 2. gemmer, 3. og 4. gør (endnu) ingenting.
     const saveBtn = toolBtn(icons.save, 'Gem registreringen (Ctrl+S)', save);
+    const hiddenFieldsMenu = h('div', { class: 'custom-menu hidden-fields-menu', role: 'menu', hidden: true });
+    const restoreFieldsBtn = h(
+        'button',
+        {
+            type: 'button',
+            class: 'tool-icon custom-icon',
+            title: 'Vis skjulte felter',
+            'aria-label': 'Vis skjulte felter',
+            'aria-haspopup': 'true',
+            'aria-expanded': 'false',
+            html: icons.add,
+            onclick: toggleHiddenFieldsMenu,
+        },
+    );
+    const hiddenFieldsWrap = h('div', { class: 'custom-menu-wrap' }, restoreFieldsBtn, hiddenFieldsMenu);
+    const saveTemplateBtn = toolBtn(icons.save, 'Gem skabelon for dette registreringsjob', () => void saveTemplateForCurrent(), 'Gem skabelon');
+    const templateMenu = h('div', { class: 'custom-menu template-menu', role: 'menu', hidden: true });
+    const addTemplateBtn = h(
+        'button',
+        {
+            type: 'button',
+            class: 'tool-icon with-text template-button',
+            title: 'Tilføj en skabelon til dette registreringsjob',
+            'aria-haspopup': 'true',
+            'aria-expanded': 'false',
+            onclick: toggleTemplateMenu,
+        },
+        h('span', { class: 'icon', html: icons.add }),
+        'Tilføj skabelon',
+    );
+    const templateWrap = h('div', { class: 'custom-menu-wrap' }, addTemplateBtn, templateMenu);
     const header = h(
         'div',
         { class: 'skema-header', role: 'toolbar', 'aria-label': 'Registrering' },
         toolBtn(icons.back, 'Luk registreringen og gå til Aktuelle jobs', () => navigate('#/')),
         saveBtn,
+        hiddenFieldsWrap,
+        saveTemplateBtn,
+        templateWrap,
         toolBtn(icons.exportDoc, 'Eksportér', () => {}),
         toolBtn(icons.search, 'Find fejl', () => {}, 'Find fejl'),
     );
+    let removeHiddenMenuOutside = null;
+    let removeTemplateMenuOutside = null;
+    const closeHiddenFieldsMenu = () => {
+        hiddenFieldsMenu.hidden = true;
+        restoreFieldsBtn.setAttribute('aria-expanded', 'false');
+        removeHiddenMenuOutside?.();
+        removeHiddenMenuOutside = null;
+    };
+    const closeTemplateMenu = () => {
+        templateMenu.hidden = true;
+        addTemplateBtn.setAttribute('aria-expanded', 'false');
+        removeTemplateMenuOutside?.();
+        removeTemplateMenuOutside = null;
+    };
+    cleanups.push(closeHiddenFieldsMenu, closeTemplateMenu);
+
+    function updateCustomizationControls() {
+        const jobs = active?.jobs() || [];
+        const canUseTemplates = jobs.length === 1;
+        const hasHiddenFields = jobs.some(job => SECTIONS.some(sec => sec.fields.some(f => !f.required && hiddenKeys(job).includes(f.key))));
+        restoreFieldsBtn.disabled = !hasHiddenFields;
+        saveTemplateBtn.disabled = !canUseTemplates;
+        addTemplateBtn.disabled = !canUseTemplates;
+        saveTemplateBtn.title = canUseTemplates ? 'Gem skabelon for dette registreringsjob' : 'Vælg ét registreringsjob for at gemme en skabelon';
+        addTemplateBtn.title = canUseTemplates ? 'Tilføj en skabelon til dette registreringsjob' : 'Vælg ét registreringsjob for at tilføje en skabelon';
+    }
+
+    function toggleHiddenFieldsMenu() {
+        if (!hiddenFieldsMenu.hidden) return closeHiddenFieldsMenu();
+        const jobs = active?.jobs() || [];
+        hiddenFieldsMenu.replaceChildren(
+            ...SECTIONS.map(sec => {
+                const hidden = sec.fields.filter(f => !f.required && jobs.some(job => hiddenKeys(job).includes(f.key)));
+                if (!hidden.length) return null;
+                return h(
+                    'div',
+                    { class: 'custom-menu-group' },
+                    h('div', { class: 'custom-menu-heading' }, sec.title),
+                    ...hidden.map(f =>
+                        h(
+                            'button',
+                            {
+                                type: 'button',
+                                role: 'menuitem',
+                                onclick: () => restoreField(active, f.key),
+                            },
+                            f.label,
+                        ),
+                    ),
+                );
+            }),
+        );
+        if (!hiddenFieldsMenu.childElementCount) hiddenFieldsMenu.append(h('div', { class: 'custom-menu-empty' }, 'Ingen skjulte felter'));
+        hiddenFieldsMenu.hidden = false;
+        restoreFieldsBtn.setAttribute('aria-expanded', 'true');
+        removeHiddenMenuOutside = onOutsideClick([hiddenFieldsMenu, restoreFieldsBtn], closeHiddenFieldsMenu);
+    }
+
+    function toggleTemplateMenu() {
+        if (!templateMenu.hidden) return closeTemplateMenu();
+        const job = active?.current();
+        const templates = job ? getSkemaTemplates() : [];
+        templateMenu.replaceChildren(
+            ...(templates.length
+                ? templates.map(template =>
+                      h(
+                          'button',
+                          {
+                              type: 'button',
+                              role: 'menuitem',
+                              onclick: () => applyTemplate(active, template),
+                          },
+                          template.name,
+                      ),
+                  )
+                : [h('div', { class: 'custom-menu-empty' }, 'Ingen gemte skabeloner')]),
+        );
+        templateMenu.hidden = false;
+        addTemplateBtn.setAttribute('aria-expanded', 'true');
+        removeTemplateMenuOutside = onOutsideClick([templateMenu, addTemplateBtn], closeTemplateMenu);
+    }
 
     // ------------------------------------------------------------ Skemaer (venstre)
     const area = h('div', { class: 'skema-area' });
@@ -149,8 +264,11 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     function activate(v) {
         if (active === v) return;
+        closeHiddenFieldsMenu();
+        closeTemplateMenu();
         active = v;
         views.forEach(x => x.el.classList.toggle('active', x === v));
+        updateCustomizationControls();
         updateRowSelection();
         markActiveNavField();
         broadcast();
@@ -159,6 +277,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     /** Åbn et job i et skema ved siden af (maks. 2). Med to skemaer udskiftes målskemaet. */
     function openSplit(id, where) {
+        closeHiddenFieldsMenu();
+        closeTemplateMenu();
         if (views.length === 1) {
             const v = createView([id]);
             if (where === 'before') views.unshift(v);
@@ -175,6 +295,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             renderView(v);
         }
         updateRowSelection();
+        updateCustomizationControls();
         markActiveNavField();
         broadcast();
         if (ui.tool === 'Noter') renderToolBody();
@@ -183,6 +304,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     // Lukkes et skema, bevares ændringerne (som når man skifter job) – de gemmes med Gem.
     function closeView(v) {
         if (views.length < 2) return;
+        closeHiddenFieldsMenu();
+        closeTemplateMenu();
         closeSpellMenu();
         views.splice(views.indexOf(v), 1);
         active = views[0];
@@ -196,6 +319,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     function renderView(v) {
         renderSticky(v);
         renderForm(v);
+        updateCustomizationControls();
     }
 
     function renderSticky(v) {
@@ -321,6 +445,110 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         return { value: mixed ? '' : vals[0] ?? '', mixed };
     }
 
+    function hiddenKeys(job) {
+        return Array.isArray(job.hiddenFields) ? job.hiddenFields : [];
+    }
+
+    function isFieldHidden(v, key) {
+        if (SECTIONS.some(sec => sec.fields.some(f => f.key === key && f.required))) return false;
+        const jobs = v.jobs();
+        return jobs.length > 0 && jobs.every(job => hiddenKeys(job).includes(key));
+    }
+
+    function restoreField(v, key) {
+        for (const job of v.jobs()) job.hiddenFields = hiddenKeys(job).filter(fieldKey => fieldKey !== key);
+        closeHiddenFieldsMenu();
+        setDirty(true);
+        renderView(v);
+    }
+
+    function applyTemplate(v, template) {
+        const job = v.current();
+        if (!job || v.jobs().length !== 1) return;
+        const validHidden = new Set(
+            SECTIONS.flatMap(sec => sec.fields.filter(f => !f.required).map(f => f.key)),
+        );
+        job.hiddenFields = [...new Set(template.hiddenFields.filter(key => validHidden.has(key)))];
+        closeTemplateMenu();
+        setDirty(true);
+        renderView(v);
+        toast(`Skabelonen “${template.name}” er tilføjet`);
+    }
+
+    function promptTemplateName() {
+        return new Promise(resolve => {
+            const nameInput = h('input', {
+                type: 'text',
+                class: 'template-name',
+                maxlength: '80',
+                'aria-label': 'Skabelonens navn',
+                placeholder: 'Skriv et navn',
+            });
+            let overlay;
+            const done = value => {
+                overlay.remove();
+                document.removeEventListener('keydown', onKey);
+                resolve(value);
+            };
+            const submit = () => {
+                const name = nameInput.value.trim();
+                if (!name) {
+                    nameInput.setCustomValidity('Skriv et navn til skabelonen.');
+                    nameInput.reportValidity();
+                    return;
+                }
+                done(name);
+            };
+            const onKey = e => {
+                if (e.key === 'Escape') done(null);
+                else if (e.key === 'Enter' && overlay.contains(document.activeElement)) {
+                    e.preventDefault();
+                    submit();
+                }
+            };
+            overlay = h(
+                'div',
+                {
+                    class: 'modal-overlay',
+                    onclick: e => e.target === overlay && done(null),
+                },
+                h(
+                    'div',
+                    { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'template-modal-title' },
+                    h('h2', { id: 'template-modal-title' }, 'Gem skabelon'),
+                    h('p', {}, 'Skabelonen gemmer de skjulte felter for dette registreringsjob.'),
+                    nameInput,
+                    h(
+                        'div',
+                        { class: 'modal-actions' },
+                        h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => done(null) }, 'Annuller'),
+                        h('button', { class: 'btn btn-primary', type: 'button', onclick: submit }, 'Gem'),
+                    ),
+                ),
+            );
+            nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
+            document.body.append(overlay);
+            document.addEventListener('keydown', onKey);
+            nameInput.focus();
+        });
+    }
+
+    async function saveTemplateForCurrent() {
+        const job = active?.current();
+        if (!job || active.jobs().length !== 1) return;
+        const name = await promptTemplateName();
+        if (name == null) return;
+        const hideableKeys = new Set(SECTIONS.flatMap(sec => sec.fields.filter(f => !f.required).map(f => f.key)));
+        try {
+            saveSkemaTemplate({ name, hiddenFields: hiddenKeys(job).filter(key => hideableKeys.has(key)) });
+        } catch (error) {
+            console.error('Kunne ikke gemme skabelonen lokalt', error);
+            toast('Skabelonen kunne ikke gemmes lokalt');
+            return;
+        }
+        toast(`Skabelonen “${name}” er gemt`);
+    }
+
     function autosize(el) {
         if (el.tagName !== 'TEXTAREA') return;
         el.style.height = 'auto';
@@ -370,13 +598,27 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         }
         if (f.required && !f.date) input.setAttribute('aria-required', 'true');
 
+        const hideButton = f.required
+            ? null
+            : h('button', {
+                  type: 'button',
+                  class: 'field-hide',
+                  title: `Skjul ${f.label}`,
+                  'aria-label': `Skjul feltet ${f.label}`,
+                  html: icons.remove,
+                  onclick: () => {
+                      for (const job of v.jobs()) job.hiddenFields = [...new Set([...hiddenKeys(job), f.key])];
+                      setDirty(true);
+                      renderView(v);
+                  },
+              });
         const wrap = h(
             'div',
             {
                 class: ['field', f.size === 'small' ? 'small' : 'large', f.required && 'required', f.auto && 'auto', mixed && 'mixed'].filter(Boolean).join(' '),
                 'data-key': f.key,
             },
-            h('label', { for: id }, f.label),
+            h('div', { class: 'field-heading' }, h('label', { for: id }, f.label), hideButton),
             control,
         );
 
@@ -393,6 +635,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             }
             autosize(input);
             setDirty(true);
+            updateCustomizationControls();
             // Det andet skema viser måske de samme jobs.
             for (const o of views) if (o !== v && [...o.selected].some(x => ids.has(x))) refreshField(o, f.key);
         });
@@ -418,7 +661,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                     { class: 'form-section', 'data-sec': sec.id, 'aria-label': sec.title },
                     i > 0 ? h('div', { class: 'section-fade', 'aria-hidden': 'true' }) : null,
                     h('h2', { class: 'section-title' }, sec.title),
-                    h('div', { class: 'fields' }, sec.fields.map(f => fieldEl(v, f))),
+                    h('div', { class: 'fields' }, sec.fields.filter(f => !isFieldHidden(v, f.key)).map(f => fieldEl(v, f))),
                 ),
             ),
         );
@@ -541,6 +784,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     cleanups.push(() => clearTimeout(pendingDeselect));
 
     function onSelectionChanged() {
+        closeHiddenFieldsMenu();
+        closeTemplateMenu();
         updateRowSelection();
         renderView(active);
         broadcast();
@@ -863,7 +1108,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                             ? h(
                                   'ul',
                                   { class: 'nav-fields' },
-                                  sec.fields.map(f =>
+                                  sec.fields.filter(f => !isFieldHidden(active, f.key)).map(f =>
                                       h(
                                           'li',
                                           {},

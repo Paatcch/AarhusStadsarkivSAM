@@ -483,8 +483,9 @@ button { cursor: pointer; }
 /* Hvid header med ikoner (image 5) – altid synlig */
 .skema-header {
     flex: none;
-    height: 32px;
+    min-height: 32px;
     display: flex;
+    flex-wrap: wrap;
     align-items: stretch;
     background: var(--white);
     border-bottom: 2px solid var(--dark-blue);
@@ -509,6 +510,8 @@ button { cursor: pointer; }
 .tool-icon.with-text .icon { font-size: 15px; }
 .tool-icon:hover { background: var(--light-blue); color: var(--dark-blue); }
 .tool-icon:active { background: var(--hover-blue); }
+.tool-icon:disabled { color: var(--mid-gray); cursor: default; }
+.tool-icon:disabled:hover { background: var(--white); color: var(--mid-gray); }
 .tool-icon.dirty::after {
     content: '';
     position: absolute;
@@ -519,6 +522,41 @@ button { cursor: pointer; }
     border-radius: 50%;
     background: var(--red);
 }
+.custom-menu-wrap { position: relative; display: flex; flex: none; }
+.custom-icon { width: 58px; }
+.template-button { font-size: 13px; white-space: nowrap; }
+.template-menu { right: 0; left: auto; }
+.custom-menu {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    z-index: 40;
+    min-width: 190px;
+    max-width: min(320px, calc(100vw - 24px));
+    max-height: min(60vh, 480px);
+    overflow: auto;
+    padding: 5px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 9px;
+    background: var(--white);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--black) 14%, transparent);
+}
+.custom-menu[hidden] { display: none; }
+.custom-menu-group + .custom-menu-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--light-gray); }
+.custom-menu-heading { padding: 5px 9px 3px; color: var(--dark-gray); font-size: 12px; font-weight: 700; }
+.custom-menu button {
+    display: block;
+    width: 100%;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--black);
+    text-align: left;
+}
+.custom-menu button:hover,
+.custom-menu button:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.custom-menu-empty { padding: 8px 9px; color: var(--dark-gray); font-size: 13px; }
 
 /* Skema(er) til venstre, Registreringsjobs + værktøjer til højre.
    image 5: højre side er 588 af 1715 px (34,25 %). Kanten kan trækkes. */
@@ -878,10 +916,25 @@ body.file-window { height: 100%; }
 .field.small { grid-column: span 1; }
 
 .field label {
-    margin: 0 0 1px 18px;
+    margin: 0;
     font-size: 13px;
     color: var(--dark-gray);
 }
+.field-heading { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin: 0 6px 1px 18px; }
+.field-hide {
+    display: grid;
+    width: 26px;
+    height: 24px;
+    flex: none;
+    place-items: center;
+    padding: 4px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--dark-gray);
+}
+.field-hide svg { width: 16px; height: 16px; }
+.field-hide:hover, .field-hide:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
 
 .field textarea,
 .field input {
@@ -1446,6 +1499,16 @@ body.resize-row .tools-grip::after { opacity: 1; }
 .modal h2 { margin: 0 0 8px; font-size: 20px; color: var(--dark-blue); }
 .modal p { margin: 0 0 22px; color: var(--dark-gray); line-height: 1.45; }
 .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.template-name {
+    width: 100%;
+    height: 42px;
+    margin: 0 0 20px;
+    padding: 0 12px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 9px;
+    font: inherit;
+}
+.template-name:focus { outline: 2px solid var(--light-blue); border-color: var(--dark-blue); }
 
 .btn { height: 38px; padding: 0 16px; border-radius: 10px; font-size: 15px; border: 1px solid transparent; }
 .btn-primary { background: var(--dark-blue); color: var(--white); }
@@ -1583,7 +1646,7 @@ body.resize-row .tools-grip::after { opacity: 1; }
     .text-page { height: clamp(72px, 14vh, 120px); }
     .tool-icon { min-width: 44px; padding: 0 10px; }
     .field textarea, .field input, .spell-mirror { font-size: 16px; }
-    .field label { margin-left: 14px; }
+    .field-heading { margin-left: 14px; }
     .section-title { font-size: 24px; }
 }
 
