@@ -227,12 +227,12 @@ export function entityPanel({ user }) {
             nameBox.classList.add('missing');
             return name.focus();
         }
-        // Lille flueben, der forsvinder igen efter 6 sekunder
+        // Lille flueben, der forsvinder igen efter 3 sekunder
         status.replaceChildren(
             h('span', { class: 'entity-check', 'aria-hidden': 'true' }, '✓'),
             h('span', {}, `${DEFINITE[type]} “${n}” er oprettet${aliases.length ? ` (alias: ${aliases.join(', ')})` : ''}`),
         );
-        statusTimer = setTimeout(() => status.replaceChildren(), 6000);
+        statusTimer = setTimeout(() => status.replaceChildren(), 3000);
         name.value = '';
         alias.value = '';
         name.focus();

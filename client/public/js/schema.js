@@ -110,7 +110,7 @@ const HELP = {
     vaerktitel: 'Værkets egen titel, hvis det har en (fx bogens, plakatens eller filmens titel).',
     abstrakt: 'Kort resumé af materialets indhold.',
     beskrivelsesnoter: 'Supplerende oplysninger om materialet, som ikke passer i de andre felter.',
-    startdato: 'Den tidligste dato materialet dækker. Skriv dag-måned-år, måned-år eller kun år.',
+    startdato: 'Den tidligste dato materialet dækker. Skriv ÅÅÅÅ-MM-DD, ÅÅÅÅ-MM eller kun år.',
     slutdato: 'Den seneste dato materialet dækker. Må ikke ligge før startdatoen eller efter i dag.',
     emne: 'Et eller flere emner materialet handler om. Tryk på + for at tilføje et emne.',
     beskrivelsesdata: 'Strukturerede oplysninger om materialet, fx mål, omfang eller teknik.',
@@ -170,6 +170,18 @@ export const SECTIONS = [
             { key: 'genstand', label: 'Genstand', entity: ['Genstand'], multi: true },
         ],
     },
+    // Rettigheder står før Administration (administration nederst)
+    {
+        id: 'rettigheder',
+        title: 'Rettigheder',
+        fields: [
+            { key: 'tilgaengelighed', label: 'Tilgængelighed', required: true, options: TILGAENGELIGHED },
+            { key: 'ophavsretsstatus', label: 'Ophavsretsstatus', required: true, options: OPHAVSRETSSTATUS },
+            { key: 'aftalestatus', label: 'Aftalestatus', required: true, options: AFTALESTATUS },
+            { key: 'juridiskeBegraensninger', label: 'Juridiske begrænsninger', required: true, options: JURIDISKE },
+            { key: 'rettighedsnoter', label: 'Rettighedsnoter', multiline: true },
+        ],
+    },
     {
         id: 'administration',
         title: 'Administration',
@@ -186,19 +198,50 @@ export const SECTIONS = [
             { key: 'persondata', label: 'Persondata', multiline: true },
         ],
     },
-    {
-        id: 'rettigheder',
-        title: 'Rettigheder',
-        fields: [
-            { key: 'tilgaengelighed', label: 'Tilgængelighed', required: true, options: TILGAENGELIGHED, categories: TILGAENGELIGHED.map(x => [x]) },
-            { key: 'ophavsretsstatus', label: 'Ophavsretsstatus', required: true, options: OPHAVSRETSSTATUS, categories: OPHAVSRETSSTATUS.map(x => [x]) },
-            { key: 'aftalestatus', label: 'Aftalestatus', required: true, options: AFTALESTATUS },
-            { key: 'juridiskeBegraensninger', label: 'Juridiske begrænsninger', required: true, options: JURIDISKE },
-            { key: 'rettighedsnoter', label: 'Rettighedsnoter', multiline: true },
-        ],
-    },
 ];
 
-for (const s of SECTIONS) for (const f of s.fields) f.help = HELP[f.key] || '';
+// Eksempler til "Forklar" (de tre prikker på et felt)
+const EXAMPLE = {
+    samling: 'Stadsingeniørens Billedsamling',
+    serie: 'Fotografier 1950–1959',
+    samlingstag: 'havnen-1960',
+    indholdstype: 'Billeder / Portræt',
+    arkivskaber: 'Aarhus Stadsarkiv',
+    kreativSkaber: 'Hans Peter Hansen (fotograf)',
+    overskrift: 'Udsigt over Aarhus Havn set fra Kalkværksvej',
+    vaerktitel: 'Aarhus i 100 år',
+    abstrakt: 'Billedet viser havnen med kraner og skibe en sommerdag i 1965.',
+    beskrivelsesnoter: 'Billedet er beskåret i venstre side.',
+    startdato: '1965-06-01',
+    slutdato: '1965-08-31',
+    emne: 'Erhverv / Fiskeri og jagt; Steder / Gader og veje',
+    beskrivelsesdata: 'Format: 18 × 24 cm, sort-hvid',
+    person: 'Ernst Peter Weis; Alfred Cohn',
+    organisation: 'Aarhus Teater',
+    stedangivelse: 'Aarhus; Frederiksbjerg',
+    begivenhed: 'Indvielse af Ringgaden',
+    genstand: 'Døbefont',
+    oprettelsesdato: '2026-06-11',
+    oprettetAf: 'CJK',
+    opdateringsdato: '2026-06-12',
+    opdateretAf: 'CJK',
+    kurator: 'Aarhus Stadsarkiv',
+    originalIdentifikation: 'A-1234, læg 5',
+    administrativtTag: 'digitaliseret-2026',
+    administrativeNoter: 'Afventer svar fra giver om ophavsret.',
+    administrativeData: 'Scannet i 600 dpi, TIFF',
+    persondata: 'Indeholder navne på nulevende personer.',
+    tilgaengelighed: 'Kan ses online',
+    ophavsretsstatus: 'CC Navngivelse',
+    aftalestatus: 'Må vises online',
+    juridiskeBegraensninger: 'Ingen begrænsninger',
+    rettighedsnoter: 'Aftale med giver underskrevet 2026-03-02.',
+};
+
+for (const s of SECTIONS)
+    for (const f of s.fields) {
+        f.help = HELP[f.key] || '';
+        f.example = EXAMPLE[f.key] || '';
+    }
 
 export const ALL_FIELDS = SECTIONS.flatMap(s => s.fields);

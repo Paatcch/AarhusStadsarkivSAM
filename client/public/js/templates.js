@@ -124,19 +124,26 @@ export function hiddenKeys(tpl) {
 // lægge en skabelon på. Det huskes pr. bruger og registrering i browseren.
 const layoutKey = (userId, regKey) => `stads-prototype:layout:${userId}:${regKey}`;
 
-export function loadLayout(userId, regKey) {
+// Skabelonen gemmes pr. registreringsskema (registrering): Map(jobId -> { templateId, hidden: Set }).
+// Nøglen 'default' bruges til registreringer der ikke har deres egen (fx data fra før).
+export function loadJobLayouts(userId, regKey) {
+    const map = new Map();
     try {
         const v = JSON.parse(localStorage.getItem(layoutKey(userId, regKey)));
-        if (v && Array.isArray(v.hidden)) return { templateId: v.templateId || null, hidden: new Set(v.hidden) };
+        if (v && Array.isArray(v.hidden)) map.set('default', { templateId: v.templateId || null, hidden: new Set(v.hidden) });
+        if (v && v.jobs && typeof v.jobs === 'object')
+            for (const [id, l] of Object.entries(v.jobs)) map.set(id === 'default' ? id : Number(id), { templateId: l.templateId || null, hidden: new Set(l.hidden || []) });
     } catch {
         /* ignorer */
     }
-    return null;
+    return map;
 }
 
-export function saveLayout(userId, regKey, layout) {
+export function saveJobLayouts(userId, regKey, map) {
+    const jobs = {};
+    for (const [id, l] of map) jobs[id] = { templateId: l.templateId, hidden: [...l.hidden] };
     try {
-        localStorage.setItem(layoutKey(userId, regKey), JSON.stringify({ templateId: layout.templateId, hidden: [...layout.hidden] }));
+        localStorage.setItem(layoutKey(userId, regKey), JSON.stringify({ jobs }));
     } catch {
         /* ignorer */
     }

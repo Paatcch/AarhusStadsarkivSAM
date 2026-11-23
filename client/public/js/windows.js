@@ -39,14 +39,14 @@ export function createWindowing(canvas, { onActivate = () => {} } = {}) {
         onActivate(win);
     }
 
-    function add(content, { title = '', rect, closable = false, onClose = null, kind = '' } = {}) {
+    function add(content, { title = '', rect, closable = false, onClose = null, kind = '', closeLabel = 'Luk dette skema' } = {}) {
         const titleEl = h('span', { class: 'float-title' }, title);
         const closeBtn = closable
             ? h('button', {
                   type: 'button',
                   class: 'pane-close float-close',
-                  title: 'Luk dette skema',
-                  'aria-label': 'Luk dette skema',
+                  title: closeLabel,
+                  'aria-label': closeLabel,
                   html: icons.close,
                   onpointerdown: e => e.stopPropagation(),
                   onclick: e => {

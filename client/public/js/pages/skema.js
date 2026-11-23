@@ -11,7 +11,7 @@ import { spellField, closeSpellMenu, setSpellContext } from '../spell.js';
 import { combobox } from '../combo.js';
 import { categoryDrop } from '../catdrop.js';
 import { dateField, formatDisplayDate, startAfterEnd, isFutureDate } from '../date.js';
-import { loadTemplates, templateById, resolveSections, hiddenKeys, fieldDef, loadLayout, saveLayout, addTemplate, deleteTemplate } from '../templates.js';
+import { loadTemplates, resolveSections, hiddenKeys, fieldDef, loadJobLayouts, saveJobLayouts, addTemplate, deleteTemplate } from '../templates.js';
 import { notesPanel, hasNote, fieldNotesFor, addFieldNote, pruneFieldNotes, isEmpty as noteIsEmpty } from '../notes.js';
 import { fileStage, FILE_CHANNEL } from '../filedoc.js';
 import { entityPanel } from '../entities.js';
@@ -20,7 +20,7 @@ import { createWindowing } from '../windows.js';
 
 // Alle værktøjerne i rækkefølge. Er der ikke plads til dem alle i fanerne, ryger
 // den længst til højre ned i burgermenuen (og kommer tilbage, når der er plads).
-const ALL_TOOLS = ['Navigation', 'Værktøj', 'Noter', 'Opret entitet', 'Grupper', 'Hjælp'];
+const ALL_TOOLS = ['Navigation', 'Værktøj', 'Noter', 'Opret entitet', 'Hjælp']; // grupper er nu mapper i registreringsvinduet
 const STACKED = '(max-width: 760px)'; // samme grænse som i style.css
 
 // Huskes mellem besøg på siden.
@@ -118,27 +118,21 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         );
     }
 
-    // 1. ikon lukker siden, 2. gemmer, derefter plusset der viser skjulte felter
-    // igen, eksport (gør endnu ingenting – "Find fejl" er fjernet), "Gem skabelon"
-    // og "Tilføj skabelon", knappen til vindue baseret gui (et vindue <-> flere
-    // vinduer) og til sidst fortryd (Ctrl+Z) og gentag (Ctrl+Y).
-    // Efter en fed lodret streg: Sortér, lige over registreringsvinduet.
+    // Headerens ikoner (SPEC.md): 1. luk, 2. gem, 3. fortryd (Ctrl+Z), 4. gentag
+    // (Ctrl+Y – grå indtil man har fortrudt), 5. eksportér (gør endnu ingenting),
+    // 6. gem skabelon, 7. tilføj skabelon, 8. skjulte felter (øje med streg – grå
+    // når intet er skjult) og 9. vindue baseret gui (lidt tykkere venstre kant).
     const saveBtn = toolBtn(icons.save, 'Gem registreringen (Ctrl+S)', save);
     saveBtn.classList.add('save-btn');
     const undoBtn = toolBtn(icons.undo, 'Fortryd (Ctrl+Z)', () => undoField());
     const redoBtn = toolBtn(icons.redo, 'Gentag (Ctrl+Y)', () => redoField());
-    const sortBtn = toolBtn(icons.sort, 'Sortér registreringerne', () => toggleSortMenu(), 'Sortér');
     const winBtn = toolBtn(icons.window, 'Åben vindue baseret gui', () => setWindowed(!ui.windowed));
     winBtn.classList.add('win-toggle');
     undoBtn.classList.add('hist-undo');
     redoBtn.classList.add('hist-redo');
-    sortBtn.classList.add('sort-btn');
-    sortBtn.setAttribute('aria-haspopup', 'true');
-    sortBtn.setAttribute('aria-expanded', 'false');
-    const sortMenu = h('div', { class: 'sort-menu', role: 'menu', hidden: true });
 
-    // Plus: felter der er skjult, kan vises igen (grupperet efter deres afsnit)
-    const unhideBtn = toolBtn(icons.plus, 'Vis skjulte felter igen', () => toggleUnhideMenu());
+    // Skjulte felter: øje med en streg over. Grå når der ikke er skjulte felter, sort når der er.
+    const unhideBtn = toolBtn(icons.eyeOff, 'Vis skjulte felter igen', () => toggleUnhideMenu());
     unhideBtn.classList.add('unhide-btn');
     unhideBtn.setAttribute('aria-haspopup', 'true');
     unhideBtn.setAttribute('aria-expanded', 'false');
@@ -146,15 +140,31 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     // Gem skabelon / Tilføj skabelon (rulleliste med de gemte skabeloner)
     const saveTplBtn = toolBtn(icons.templateSave, 'Gem de skjulte felter som en skabelon', () => saveAsTemplate(), h('span', { class: 'tpl-text' }, 'Gem skabelon'));
     saveTplBtn.classList.add('tpl-btn', 'save-tpl-btn');
-    const addTplBtn = toolBtn(icons.template, 'Læg en gemt skabelon på skemaet', () => toggleTplMenu(), h('span', { class: 'tpl-text' }, 'Tilføj skabelon'));
+    const addTplBtn = toolBtn(icons.template, 'Læg en gemt skabelon på de markerede registreringer', () => toggleTplMenu(), h('span', { class: 'tpl-text' }, 'Tilføj skabelon'));
     addTplBtn.append(h('span', { class: 'icon tpl-caret', html: icons.chevronDown }));
     addTplBtn.classList.add('tpl-btn', 'add-tpl-btn');
     addTplBtn.setAttribute('aria-haspopup', 'true');
     addTplBtn.setAttribute('aria-expanded', 'false');
     const tplMenu = h('div', { class: 'head-drop tpl-menu', role: 'menu', hidden: true });
 
-    // Headeren er delt i to: skemaets knapper til venstre, og lige over
-    // registreringsvinduet Sortér – hvid baggrund, adskilt med en fed streg.
+    // Registreringsvinduets ikoner (image 12–14): sortér, markér/fjern markering af
+    // alle, ny registrering og ny tom gruppe. Med låst gui står de i den hvide
+    // header lige over registreringsvinduet; i vindue baseret gui står de under
+    // den blå overskrift med søgefeltet.
+    const sortBtn = toolBtn(icons.sort, 'Sortér registreringerne', () => toggleSortMenu());
+    sortBtn.classList.add('sort-btn');
+    sortBtn.setAttribute('aria-haspopup', 'true');
+    sortBtn.setAttribute('aria-expanded', 'false');
+    const sortMenu = h('div', { class: 'sort-menu', role: 'menu', hidden: true });
+    const markAllBtn = toolBtn(icons.checkAll, 'Markér alle registreringer', () => toggleMarkAll());
+    markAllBtn.classList.add('mark-all-btn');
+    const newRegBtn = toolBtn(icons.plus, 'Tilføj ny registrering', () => newRegistration());
+    newRegBtn.classList.add('new-reg-btn');
+    const newGroupBtn = toolBtn(icons.folder, 'Tilføj en ny tom gruppe', () => createGroup([]));
+    newGroupBtn.classList.add('new-group-btn');
+    const listTools = h('div', { class: 'list-tools', role: 'toolbar', 'aria-label': 'Registreringer' }, h('div', { class: 'sort-wrap' }, sortBtn, sortMenu), markAllBtn, newRegBtn, newGroupBtn);
+    const jobsTools = h('div', { class: 'jobs-tools' }, listTools);
+
     const header = h(
         'div',
         { class: 'skema-header' },
@@ -163,15 +173,15 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             { class: 'skema-tools', role: 'toolbar', 'aria-label': 'Registrering' },
             toolBtn(icons.back, 'Luk registreringen og gå til Aktuelle jobs', () => navigate('#/')),
             saveBtn,
-            h('div', { class: 'head-drop-wrap' }, unhideBtn, unhideMenu),
+            undoBtn,
+            redoBtn,
             toolBtn(icons.exportDoc, 'Eksportér', () => {}),
             saveTplBtn,
             h('div', { class: 'head-drop-wrap' }, addTplBtn, tplMenu),
+            h('div', { class: 'head-drop-wrap' }, unhideBtn, unhideMenu),
             winBtn,
-            undoBtn,
-            redoBtn,
         ),
-        h('div', { class: 'jobs-tools', role: 'toolbar', 'aria-label': 'Registreringer' }, h('div', { class: 'sort-wrap' }, sortBtn, sortMenu)),
+        jobsTools,
     );
 
     // ------------------------------------------------------------ Fortryd / gentag
@@ -183,7 +193,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     function updateHistoryButtons() {
         undoBtn.disabled = !fieldHist.undo.length;
-        redoBtn.hidden = !fieldHist.redo.length; // vises først når man har fortrudt
+        redoBtn.disabled = !fieldHist.redo.length; // grå (deaktiveret) indtil man har fortrudt
     }
 
     function recordField(f, ids, before, after) {
@@ -230,6 +240,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const e = fieldHist.undo.pop();
         if (!e) return;
         e.open = false;
+        if (!e.list) goToEntry(e); // tilbage til den registrering, ændringen blev lavet i
         if (e.list) applyList(e, 'before');
         else applyField(e, 'before');
         fieldHist.redo.push(e);
@@ -240,6 +251,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     function redoField() {
         const e = fieldHist.redo.pop();
         if (!e) return;
+        if (!e.list) goToEntry(e);
         if (e.list) applyList(e, 'after');
         else applyField(e, 'after');
         fieldHist.undo.push(e);
@@ -306,12 +318,34 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         refreshTool('Noter');
         refreshTool('Grupper');
     }
+    // Fortryd/gentag fører altid derhen, hvor ændringen skete: er det en anden
+    // registrering (eller et andet skema), vælges den først. Historikken er en kø,
+    // så man altid kommer det rigtige sted hen.
+    const sameSet = (set, ids) => set.size === ids.length && ids.every(id => set.has(id));
+    function goToEntry(e) {
+        const ids = [...new Set((e.changes || [e]).flatMap(c => c.ids))].filter(id => reg.jobs.some(j => j.id === id));
+        if (!ids.length) return;
+        const shown = views.find(v => sameSet(v.selected, ids));
+        if (shown) return activate(shown);
+        active.selected = new Set(ids);
+        active.anchor = ids[0];
+        onSelectionChanged();
+        jobList.querySelector(`.job-row[data-id="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
+    // Feltet rulles frem, så overskriften (labelen) står lige under den faste header
+    // øverst i skemaet – uanset om headeren er foldet ud eller sammen.
     function flashField(key) {
-        const ref = active?.fieldRefs.get(key);
+        const v = active;
+        const ref = v?.fieldRefs.get(key);
         if (!ref) return;
-        ref.wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const pane = v.pane.getBoundingClientRect();
+        const r = ref.wrap.getBoundingClientRect();
+        const headerBottom = v.sticky.getBoundingClientRect().bottom;
+        if (r.top < headerBottom + 4 || r.bottom > pane.bottom) {
+            v.pane.scrollTo({ top: v.pane.scrollTop + (r.top - headerBottom) - 8, behavior: 'smooth' });
+        }
         ref.wrap.classList.add('flash');
-        setTimeout(() => ref.wrap.classList.remove('flash'), 700);
+        setTimeout(() => ref.wrap.classList.remove('flash'), 900);
     }
 
     // Rækkefølge (flyt eller sortér)
@@ -502,6 +536,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         active = v;
         views.forEach(x => x.el.classList.toggle('active', x === v));
         updateRowSelection();
+        updateUnhideBtn();
+        refreshTool('Navigation');
         markActiveNavField();
         broadcast();
         refreshTool('Noter');
@@ -577,6 +613,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 v.collapsed = !v.collapsed;
                 ui.headerCollapsed = v.collapsed;
                 renderSticky(v);
+                alignSplit();
             },
         });
         if (v.collapsed) {
@@ -598,18 +635,90 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             file.type === 'image'
                 ? h('img', { src: file.src, alt: job.name, draggable: 'false' })
                 : h('div', { class: 'text-page', 'aria-hidden': 'true' }, file.text);
-        return h(
+        const btn = h(
             'button',
             {
                 type: 'button',
                 class: 'file-preview' + (file.type === 'image' ? ' is-image' : ' is-doc'),
-                title: 'Klik for at se filen forstørret',
+                title: ui.windowed && file.type === 'image' ? 'Klik for at se billedet forstørret – eller træk det ud i sit eget vindue' : 'Klik for at se filen forstørret',
                 'aria-label': `Vis filen forstørret: ${job.name}`,
                 onclick: () => openViewer(job),
             },
             thumb,
             h('span', { class: 'preview-zoom', 'aria-hidden': 'true', html: icons.search }),
         );
+        if (file.type === 'image') btn.addEventListener('pointerdown', e => imagePointerDown(e, job));
+        return btn;
+    }
+
+    // Vindue baseret gui: billedet kan trækkes ud som et separat vindue (med kryds).
+    // Miniaturen på skemaet bliver stående. Vinduet forsvinder kun med krydset, eller
+    // når vindue baseret gui slås fra.
+    const imageWins = [];
+    function imagePointerDown(e, job) {
+        if (!ui.windowed || !wm || e.button !== 0 || e.pointerType === 'touch') return;
+        const sx = e.clientX;
+        const sy = e.clientY;
+        let started = false;
+        let ghost = null;
+        let at = null;
+        const move = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            if (!started) {
+                if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+                started = true;
+                ghost = h('div', { class: 'drag-ghost', 'aria-hidden': 'true' }, h('span', { class: 'drag-ghost-name' }, `Billede: ${job.name}`));
+                document.body.append(ghost);
+                document.body.classList.add('dragging-job');
+            }
+            ev.preventDefault();
+            ghost.style.transform = `translate(${ev.clientX + 14}px, ${ev.clientY + 12}px)`;
+            const ws = workspace.getBoundingClientRect();
+            const inside = ev.clientX >= ws.left && ev.clientX <= ws.right && ev.clientY >= ws.top && ev.clientY <= ws.bottom;
+            at = inside ? { x: ev.clientX - ws.left, y: ev.clientY - ws.top } : null;
+            winDrop.textContent = 'Slip for at åbne billedet i et nyt vindue';
+            winDrop.hidden = !inside;
+            if (inside) {
+                winDrop.style.left = `${Math.min(at.x + 12, ws.width - winDrop.offsetWidth - 4)}px`;
+                winDrop.style.top = `${Math.min(at.y + 12, ws.height - winDrop.offsetHeight - 4)}px`;
+            }
+        };
+        const up = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            ghost?.remove();
+            document.body.classList.remove('dragging-job');
+            winDrop.hidden = true;
+            winDrop.textContent = 'Slip for at åbne registreringen i et nyt vindue';
+            if (!started) return;
+            const block = ev2 => {
+                ev2.stopPropagation();
+                ev2.preventDefault();
+            };
+            window.addEventListener('click', block, { capture: true, once: true });
+            setTimeout(() => window.removeEventListener('click', block, { capture: true }), 0);
+            if (ev.type !== 'pointercancel' && at) openImageWindow(job, at);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    }
+    function openImageWindow(job, at) {
+        if (!wm || !job.file) return;
+        const win = wm.add(h('div', { class: 'image-win' }, fileStage(job.file, job.name)), {
+            title: `${job.name} · ${job.id}`,
+            rect: { x: at.x - 160, y: at.y - 16, w: 440, h: 380 },
+            closable: true,
+            closeLabel: 'Luk billedet',
+            kind: 'image',
+            onClose: w => {
+                w.remove();
+                imageWins.splice(imageWins.indexOf(w), 1);
+            },
+        });
+        imageWins.push(win);
     }
 
     function openViewer(job) {
@@ -790,6 +899,21 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 h('span', { class: 'icon', html: icons.eyeOff }),
                 'Skjul felt',
             ),
+            // Forklar: pop op med en forklaring og et eksempel
+            h(
+                'button',
+                {
+                    type: 'button',
+                    role: 'menuitem',
+                    class: 'field-explain',
+                    onclick: () => {
+                        closeFieldMenu();
+                        explainField(f);
+                    },
+                },
+                h('span', { class: 'icon help-icon', 'aria-hidden': 'true' }, '?'),
+                'Forklar',
+            ),
         );
         document.body.append(fieldMenu);
         const mw = fieldMenu.offsetWidth;
@@ -819,6 +943,46 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         };
     }
 
+    // Pop op der lukkes med krydset eller ved at klikke udenfor (også brugt af Værktøj-fanens "?")
+    function infoPopup(title, body) {
+        document.querySelector('.info-overlay')?.remove();
+        const prevFocus = document.activeElement;
+        const done = () => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey, true);
+            prevFocus?.focus?.({ preventScroll: true });
+        };
+        const onKey = e => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                done();
+            }
+        };
+        const closeBtn = h('button', { type: 'button', class: 'info-close', title: 'Luk', 'aria-label': 'Luk', html: icons.close, onclick: done });
+        const overlay = h(
+            'div',
+            { class: 'modal-overlay info-overlay', onmousedown: e => e.target === overlay && done() },
+            h('div', { class: 'modal info-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, closeBtn, h('h2', {}, title), body),
+        );
+        document.body.append(overlay);
+        document.addEventListener('keydown', onKey, true);
+        closeBtn.focus();
+        return overlay;
+    }
+    function explainField(f) {
+        infoPopup(
+            f.label,
+            h(
+                'div',
+                { class: 'explain-body' },
+                h('p', {}, f.help || 'Ingen forklaring endnu.'),
+                f.required ? h('p', { class: 'explain-req' }, 'Feltet er obligatorisk.') : null,
+                f.example ? h('div', { class: 'explain-example' }, h('span', { class: 'explain-label' }, 'Eksempel'), h('div', { class: 'explain-value' }, f.example)) : null,
+            ),
+        );
+    }
+
     // "Tilføj note": en ny note til feltet, og Noter åbnes så man kan skrive med det samme
     let pendingNoteId = null;
     function addNoteToField(v, key) {
@@ -841,15 +1005,44 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     // felter der er skjult, huskes pr. registrering: man kan skjule felter med de tre
     // prikker, vise dem igen med plusset i headeren, og lægge en gemt skabelon på.
     // Et skjult felt beholder sin tekst – det vises bare ikke.
-    const fieldLayout = (() => {
-        const saved = loadLayout(user.id, regKey);
-        const tpl = templateById(user.id, saved?.templateId);
-        return { templateId: tpl.id, hidden: saved ? saved.hidden : hiddenKeys(tpl) };
-    })();
-    let template = templateById(user.id, fieldLayout.templateId);
-    const templateSections = () => resolveSections(template, fieldLayout.hidden);
-    const hiddenFields = () => templateSections().flatMap(s => s.fields.filter(f => f.hidden));
-    const storeLayout = () => saveLayout(user.id, regKey, fieldLayout);
+    // Skabelonen og de skjulte felter gemmes lokalt pr. registreringsskema. Er flere
+    // markeret, skjules et felt kun hvis det er skjult i dem alle (intet forsvinder).
+    let tplState = loadTemplates(user.id);
+    const tplById = id => tplState.templates.find(t => t.id === id) || tplState.templates.find(t => t.id === tplState.active) || tplState.templates[0];
+    const tplName = t => String(t?.name ?? '').trim() || 'Skabelon uden navn'; // aldrig "null"
+    const jobLayouts = loadJobLayouts(user.id, regKey);
+    function jobLayout(id) {
+        const l = jobLayouts.get(id) || jobLayouts.get('default');
+        if (l) return { templateId: tplById(l.templateId).id, hidden: l.hidden };
+        const t = tplById(null);
+        return { templateId: t.id, hidden: hiddenKeys(t) };
+    }
+    function viewLayout(v = active) {
+        const ids = v ? [...v.selected] : [];
+        if (!ids.length) {
+            const t = tplById(null);
+            return { template: t, hidden: hiddenKeys(t) };
+        }
+        const lays = ids.map(jobLayout);
+        const lead = jobLayout(v.anchor != null && v.selected.has(v.anchor) ? v.anchor : ids[0]);
+        const hidden = new Set([...lays[0].hidden].filter(k => lays.every(l => l.hidden.has(k))));
+        return { template: tplById(lead.templateId), hidden };
+    }
+    /** Ændr skabelon/skjulte felter for de markerede registreringer i et skema. */
+    function updateLayouts(v, fn) {
+        for (const id of v.selected) {
+            const cur = jobLayout(id);
+            const next = { templateId: cur.templateId, hidden: new Set(cur.hidden) };
+            fn(next, id);
+            jobLayouts.set(id, next);
+        }
+        saveJobLayouts(user.id, regKey, jobLayouts);
+    }
+    const templateSections = (v = active) => {
+        const { template, hidden } = viewLayout(v);
+        return resolveSections(template, hidden);
+    };
+    const hiddenFields = (v = active) => templateSections(v).flatMap(s => s.fields.filter(f => f.hidden));
 
     function rerenderForms() {
         closeFieldMenu();
@@ -862,14 +1055,12 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     function hideField(key) {
         const f = fieldDef(key);
         if (!f || f.required) return toast('Obligatoriske felter kan ikke skjules');
-        fieldLayout.hidden.add(key);
-        storeLayout();
+        updateLayouts(active, l => l.hidden.add(key));
         rerenderForms();
-        toast(`${f.label} er skjult – tryk på plusset i headeren for at vise feltet igen`);
+        toast(`${f.label} er skjult – tryk på øjet i headeren for at vise feltet igen`);
     }
     function unhideFields(keys) {
-        keys.forEach(k => fieldLayout.hidden.delete(k));
-        storeLayout();
+        updateLayouts(active, l => keys.forEach(k => l.hidden.delete(k)));
         rerenderForms();
         if (keys.length === 1) requestAnimationFrame(() => scrollToField(keys[0]));
         toast(keys.length === 1 ? `${fieldDef(keys[0]).label} vises igen` : `${keys.length} felter vises igen`);
@@ -938,7 +1129,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                             { type: 'button', role: 'menuitem', class: 'drop-item', 'data-key': f.key, onclick: () => (closeHeadDrops(), unhideFields([f.key])) },
                             h('span', { class: 'icon', html: icons.plus }),
                             f.label,
-                            fieldLayout.hidden.has(f.key) && views.some(v => v.jobs().some(j => String(j.fields[f.key] ?? '').trim())) ? h('span', { class: 'drop-note' }, ' · har tekst') : null,
+                            active.jobs().some(j => String(j.fields[f.key] ?? '').trim()) ? h('span', { class: 'drop-note' }, ' · har tekst') : null,
                         ),
                     ),
                 ),
@@ -966,29 +1157,33 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             await dialog({ title: 'Navnet er i brug', text: `Der findes allerede en skabelon med navnet “${name}”. Vælg et andet navn.`, warning: true });
             return saveAsTemplate();
         }
-        const tpl = addTemplate(user.id, { name, base: template, hidden: fieldLayout.hidden });
-        template = tpl;
-        fieldLayout.templateId = tpl.id;
-        storeLayout();
+        const { template, hidden } = viewLayout();
+        const tpl = addTemplate(user.id, { name, base: template, hidden });
+        tplState = loadTemplates(user.id);
+        updateLayouts(active, l => (l.templateId = tpl.id));
         toast(`Skabelonen “${name}” er gemt – den findes under “Tilføj skabelon”`);
     }
 
     // Tilføj skabelon: skemaet skjuler de felter, skabelonen angiver
     function toggleTplMenu() {
         if (!tplMenu.hidden) return closeHeadDrops();
-        const { templates } = loadTemplates(user.id);
+        tplState = loadTemplates(user.id);
+        const { templates } = tplState;
+        const current = viewLayout().template.id;
+        const n = active.selected.size;
         tplMenu.replaceChildren(
+            n > 1 ? h('p', { class: 'drop-empty' }, `Lægges på de ${n} markerede registreringer`) : null,
             h('div', { class: 'drop-group-title' }, 'Gemte skabeloner'),
             ...templates.map(t => {
-                const n = hiddenKeys(t).size;
+                const k = hiddenKeys(t).size;
                 return h(
                     'div',
-                    { class: 'drop-row' + (t.id === fieldLayout.templateId ? ' current' : '') },
+                    { class: 'drop-row' + (t.id === current ? ' current' : '') },
                     h(
                         'button',
                         { type: 'button', role: 'menuitem', class: 'drop-item tpl-apply', 'data-id': t.id, onclick: () => applyTemplate(t) },
-                        h('span', { class: 'drop-name' }, t.name),
-                        h('span', { class: 'drop-note' }, n ? ` · ${n} skjulte felter` : ' · alle felter'),
+                        h('span', { class: 'drop-name' }, tplName(t)),
+                        h('span', { class: 'drop-note' }, k ? ` · ${k} skjulte felter` : ' · alle felter'),
                     ),
                     t.builtin
                         ? null
@@ -996,8 +1191,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                               type: 'button',
                               role: 'menuitem',
                               class: 'drop-del',
-                              title: `Slet skabelonen “${t.name}”`,
-                              'aria-label': `Slet skabelonen ${t.name}`,
+                              title: `Slet skabelonen “${tplName(t)}”`,
+                              'aria-label': `Slet skabelonen ${tplName(t)}`,
                               html: icons.trash,
                               onclick: () => removeTemplate(t),
                           }),
@@ -1007,27 +1202,27 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         );
         openHeadDrop(tplMenu, addTplBtn);
     }
+    // Lægges på alle de markerede registreringer (skemaer)
     function applyTemplate(t) {
         closeHeadDrops();
-        template = templateById(user.id, t.id);
-        fieldLayout.templateId = template.id;
-        fieldLayout.hidden = hiddenKeys(template);
-        storeLayout();
+        const tpl = tplById(t.id);
+        const keys = hiddenKeys(tpl);
+        const count = active.selected.size;
+        updateLayouts(active, l => {
+            l.templateId = tpl.id;
+            l.hidden = new Set(keys);
+        });
         rerenderForms();
-        const n = fieldLayout.hidden.size;
-        toast(`Skabelonen “${t.name}” er lagt på${n ? ` – ${n} felter er skjult` : ''}`);
+        toast(`Skabelonen “${tplName(tpl)}” er lagt på ${count === 1 ? 'registreringen' : `${count} registreringer`}${keys.size ? ` – ${keys.size} felter er skjult` : ''}`);
     }
     async function removeTemplate(t) {
         closeHeadDrops();
-        const ok = await dialog({ kind: 'confirm', title: 'Slet skabelon?', text: `Skabelonen “${t.name}” slettes. Felter der er skjult i skemaet, forbliver skjult.`, ok: 'Slet', warning: true });
+        const ok = await dialog({ kind: 'confirm', title: 'Slet skabelon?', text: `Skabelonen “${tplName(t)}” slettes. Felter der er skjult i skemaerne, forbliver skjult.`, ok: 'Slet', warning: true });
         if (!ok) return;
         deleteTemplate(user.id, t.id);
-        if (fieldLayout.templateId === t.id) {
-            template = templateById(user.id, null);
-            fieldLayout.templateId = template.id;
-            storeLayout();
-        }
-        toast(`Skabelonen “${t.name}” er slettet`);
+        tplState = loadTemplates(user.id); // skemaer med den slettede skabelon bruger standarden
+        rerenderForms();
+        toast(`Skabelonen “${tplName(t)}” er slettet`);
         toggleTplMenu();
     }
 
@@ -1038,7 +1233,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         let input;
         let control;
         if (f.date) {
-            // Ét felt: dag-måned-år (som Datering på aarhusarkivet.dk: år 1200 til i dag)
+            // Ét felt: ÅÅÅÅ-MM-DD (som Datering på aarhusarkivet.dk: år 1200 til i dag)
             input = h('input', { type: 'hidden', value });
             control = dateField(input, { id, mixed, required: f.required });
             // Startdato skal ligge før slutdato (Fejlhåndtering i SPEC.md)
@@ -1071,7 +1266,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             // Kun de præcise valgmuligheder kan gemmes; der kan skrives for at søge
             input = h('input', { type: 'hidden', value });
             const visible = h('input', { id, type: 'text', placeholder, spellcheck: 'false' });
-            control = combobox(visible, f.options, { label: f.label, hidden: input, placeholder: f.placeholder || '' });
+            control = combobox(visible, f.options, { label: f.label, hidden: input, placeholder: '', arrow: false }); // ingen pil og ingen standardtekst
             control.render(mixed);
         } else {
             input = h('textarea', { id, rows: 1, value, placeholder });
@@ -1182,6 +1377,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             }
             wrap.classList.toggle('filled', isFilled(v, f.key));
             autosize(input);
+            if (ui.scrollLock) alignSplit();
             if (f.date) updateDateOrderMarks(v);
             setDirty(true);
             // Det andet skema viser måske de samme jobs.
@@ -1282,7 +1478,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             return;
         }
         v.form.replaceChildren(
-            ...templateSections().map((sec, i) =>
+            ...templateSections(v).map((sec, i) =>
                 h(
                     'section',
                     { class: 'form-section', 'data-sec': sec.id, 'aria-label': sec.title },
@@ -1292,7 +1488,14 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 ),
             ),
         );
-        requestAnimationFrame(() => v.form.querySelectorAll('textarea').forEach(autosize));
+        requestAnimationFrame(() => {
+            v.form.querySelectorAll('textarea').forEach(autosize);
+            alignSplit(); // scroll lock: felterne flugter
+        });
+        if (v === active) {
+            updateUnhideBtn();
+            refreshTool('Navigation');
+        }
     }
 
     // ------------------------------------------------------------ Registreringsjobs (højre top)
@@ -1367,28 +1570,33 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     );
     cleanups.push(() => removeHeadMenu?.());
 
-    // Plus ved siden af overskriften: nyt registreringsskema, som først skal navngives
-    const addBtn = h('button', {
-        type: 'button',
-        class: 'panel-add',
-        title: 'Tilføj ny registrering',
-        'aria-label': 'Tilføj ny registrering',
-        html: icons.plus,
-        onclick: () => newRegistration(),
-    });
-
     const visibleJobs = () => {
         const q = norm(jobQuery.trim());
         return reg.jobs.filter(j => !q || norm(j.name).includes(q) || String(j.id).includes(q));
     };
 
+    // Registreringer uden gruppe står først; derefter grupperne (mapper, image 14)
+    // med deres registreringer under sig.
+    const collapsedGroups = new Set();
+    const groupOfJob = id => reg.groups.find(g => g.jobIds.includes(id)) || null;
     function renderJobList() {
-        const jobs = visibleJobs();
-        if (!jobs.length) {
+        const q = norm(jobQuery.trim());
+        const match = j => !q || norm(j.name).includes(q) || String(j.id).includes(q);
+        const grouped = new Set(reg.groups.flatMap(g => g.jobIds));
+        const rows = reg.jobs.filter(j => !grouped.has(j.id) && match(j)).map(j => jobRow(j));
+        for (const g of reg.groups) {
+            const members = reg.jobs.filter(j => g.jobIds.includes(j.id));
+            const nameHit = q && norm(g.name).includes(q);
+            const shown = q && !nameHit ? members.filter(match) : members;
+            if (q && !nameHit && !shown.length) continue;
+            rows.push(groupRow(g, members.length));
+            if (!collapsedGroups.has(g.id)) rows.push(...shown.map(j => jobRow(j, g)));
+        }
+        if (!rows.length) {
             jobList.replaceChildren(h('li', { class: 'job-empty' }, reg.jobs.length ? 'Ingen registreringer matcher.' : 'Der er ingen registreringer endnu. Tryk + for at tilføje en.'));
             return;
         }
-        jobList.replaceChildren(...jobs.map(jobRow));
+        jobList.replaceChildren(...rows);
     }
 
     function updateRowSelection() {
@@ -1397,6 +1605,19 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             li.classList.toggle('selected', on);
             li.setAttribute('aria-selected', String(on));
         });
+        const all = reg.jobs.length > 0 && reg.jobs.every(j => active.selected.has(j.id));
+        markAllBtn.title = all ? 'Fjern markeringen fra alle registreringer' : 'Markér alle registreringer';
+        markAllBtn.setAttribute('aria-label', markAllBtn.title);
+        markAllBtn.setAttribute('aria-pressed', String(all));
+    }
+
+    // Ikon 2: markér alle – eller fjern markeringen, hvis alle allerede er markeret
+    function toggleMarkAll() {
+        const all = reg.jobs.map(j => j.id);
+        if (all.length && all.every(id => active.selected.has(id))) active.selected.clear();
+        else all.forEach(id => active.selected.add(id));
+        if (!active.selected.has(active.anchor)) active.anchor = [...active.selected][0] ?? null;
+        onSelectionChanged();
     }
 
     // Klik: vælg kun dette job.
@@ -1405,11 +1626,12 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     function chooseJob(job, e) {
         const v = active;
         if (e.shiftKey) {
-            const list = visibleJobs().some(j => j.id === v.anchor) ? visibleJobs() : reg.jobs;
-            const a = list.findIndex(j => j.id === v.anchor);
-            const b = list.findIndex(j => j.id === job.id);
-            if (a < 0) v.selected.add(job.id);
-            else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) v.selected.add(list[i].id);
+            // Intervallet følger rækkefølgen, som den står i listen (også i grupperne)
+            const list = [...jobList.querySelectorAll('.job-row')].map(li => Number(li.dataset.id));
+            const a = list.indexOf(v.anchor);
+            const b = list.indexOf(job.id);
+            if (a < 0 || b < 0) v.selected.add(job.id);
+            else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) v.selected.add(list[i]);
         } else if (e.ctrlKey || e.metaKey) {
             if (v.selected.has(job.id)) v.selected.delete(job.id);
             else v.selected.add(job.id);
@@ -1539,6 +1761,11 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             for (const g of reg.noteGroups || []) if (g.jobIds.includes(src.id)) g.jobIds.push(copy.id);
             for (const n of [...(reg.fieldNotes || [])]) if (n.jobIds.includes(src.id)) addFieldNote(reg, n.key, [copy.id]).html = n.html;
             for (const g of reg.groups) if (g.jobIds.includes(src.id)) g.jobIds.push(copy.id);
+            if (jobLayouts.has(src.id)) {
+                const l = jobLayouts.get(src.id);
+                jobLayouts.set(copy.id, { templateId: l.templateId, hidden: new Set(l.hidden) });
+                saveJobLayouts(user.id, regKey, jobLayouts);
+            }
             reg.jobs.splice(reg.jobs.indexOf(src) + 1 + copies.filter(c => c.srcId === src.id).length, 0, copy);
             copies.push({ srcId: src.id, copy });
             changedJobs.add(copy.id);
@@ -1601,12 +1828,12 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         });
     }
 
-    function jobRow(job) {
+    function jobRow(job, group = null) {
         const nameEl = h('span', { class: 'job-name', title: 'Dobbeltklik for at omdøbe' }, job.name);
         const li = h(
             'li',
             {
-                class: 'job-row' + (active.selected.has(job.id) ? ' selected' : '') + (hasNote(reg, job) ? ' has-note' : ''),
+                class: 'job-row' + (group ? ' in-group' : '') + (active.selected.has(job.id) ? ' selected' : '') + (hasNote(reg, job) ? ' has-note' : ''),
                 role: 'option',
                 tabindex: '0',
                 'data-id': job.id,
@@ -1749,18 +1976,26 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         document.addEventListener('keydown', key, true);
     }
 
+    // Er den registrering man trækker markeret, trækkes alle de markerede med
+    let dragIds = [];
     function startJobDrag(job, li) {
         dragJob = job.id;
+        dragIds = active.selected.has(job.id) ? reg.jobs.filter(j => active.selected.has(j.id)).map(j => j.id) : [job.id];
         dragLi = li;
-        li.classList.add('dragging');
+        for (const id of dragIds) jobList.querySelector(`.job-row[data-id="${id}"]`)?.classList.add('dragging');
         document.body.classList.add('dragging-job');
         getSelection()?.removeAllRanges();
-        dragGhost = h('div', { class: 'drag-ghost', 'aria-hidden': 'true' }, h('span', { class: 'drag-ghost-name' }, job.name), h('span', { class: 'drag-ghost-id' }, job.id));
+        dragGhost = h(
+            'div',
+            { class: 'drag-ghost', 'aria-hidden': 'true' },
+            h('span', { class: 'drag-ghost-name' }, dragIds.length > 1 ? `${dragIds.length} registreringer` : job.name),
+            dragIds.length > 1 ? null : h('span', { class: 'drag-ghost-id' }, job.id),
+        );
         document.body.append(dragGhost);
     }
 
     function clearListDrop() {
-        jobList.querySelectorAll('.drop-before, .drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+        jobList.querySelectorAll('.drop-before, .drop-after, .drop-into').forEach(x => x.classList.remove('drop-before', 'drop-after', 'drop-into'));
         jobList.classList.remove('drop-end');
         listDrop = null;
     }
@@ -1778,15 +2013,23 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             const lr = jobList.getBoundingClientRect();
             if (y < lr.top + 24) jobList.scrollTop -= 10;
             else if (y > lr.bottom - 24) jobList.scrollTop += 10;
+            const gli = target.closest('.group-row');
+            if (gli) {
+                // Slip på en mappe: registreringerne lægges i gruppen
+                gli.classList.add('drop-into');
+                listDrop = { group: gli.dataset.group, into: true };
+                return;
+            }
             const li = target.closest('.job-row');
             if (li) {
                 const r = li.getBoundingClientRect();
                 const before = y < r.top + r.height / 2;
                 li.classList.add(before ? 'drop-before' : 'drop-after');
-                listDrop = { id: Number(li.dataset.id), before };
+                const id = Number(li.dataset.id);
+                listDrop = { id, before, group: groupOfJob(id)?.id ?? null };
             } else {
                 jobList.classList.add('drop-end');
-                listDrop = { end: true };
+                listDrop = { end: true, group: null };
             }
             return;
         }
@@ -1820,15 +2063,14 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     function dropJob() {
         const id = dragJob;
+        const ids = dragIds.length ? dragIds : [id];
         const list = listDrop;
         const where = areaDrop;
         const at = winDropAt;
         endJobDrag();
         if (id == null) return;
-        if (list) {
-            if (list.end) moveJob(id, null, false);
-            else moveJob(id, list.id, list.before);
-        } else if (at) openJobWindow(id, at);
+        if (list) moveJobs(ids, list);
+        else if (at) openJobWindow(id, at);
         else if (where) openSplit(id, where);
     }
 
@@ -1836,6 +2078,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         dragJob = null;
         clearListDrop();
         dragLi?.classList.remove('dragging');
+        dragIds = [];
         jobList.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
         dragLi = null;
         dragGhost?.remove();
@@ -1846,6 +2089,45 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         winDropAt = null;
     }
     cleanups.push(endJobDrag);
+
+    /**
+     * Flyt en eller flere registreringer i listen – evt. ind i (eller ud af) en gruppe.
+     * drop: { group, into } (slip på en mappe), { id, before, group } eller { end }.
+     */
+    function moveJobs(ids, drop) {
+        if (drop.into) {
+            const g = reg.groups.find(x => x.id === drop.group);
+            if (!g || ids.every(id => g.jobIds.includes(id))) return;
+            recordList('jobs', `læg i “${g.name}”`, () => setGroup(ids, g.id));
+            collapsedGroups.delete(g.id);
+            renderJobList();
+            toast(`${ids.length === 1 ? 'Registreringen er' : `${ids.length} registreringer er`} lagt i “${g.name}”`);
+            return;
+        }
+        if (!drop.end && ids.includes(drop.id) && ids.length === 1) {
+            // Kun ud af/ind i gruppen, ingen flytning
+            if ((groupOfJob(drop.id)?.id ?? null) === drop.group) return;
+        }
+        const rest = orderOf().filter(id => !ids.includes(id));
+        let to = drop.end ? rest.length : rest.indexOf(drop.id) + (drop.before ? 0 : 1);
+        if (to < 0) to = rest.length;
+        const after = [...rest.slice(0, to), ...ids, ...rest.slice(to)];
+        const groupChange = ids.some(id => (groupOfJob(id)?.id ?? null) !== drop.group);
+        if (sameIds(after, orderOf()) && !groupChange) return;
+        const label = ids.length === 1 ? `flyt “${reg.jobs.find(j => j.id === ids[0]).name}”` : `flyt ${ids.length} registreringer`;
+        recordList('jobs', label, () => {
+            setOrder(after);
+            setGroup(ids, drop.group);
+        });
+        renderJobList();
+        views.forEach(renderSticky);
+    }
+    function setGroup(ids, gid) {
+        for (const g of reg.groups) g.jobIds = g.jobIds.filter(id => !ids.includes(id));
+        const g = reg.groups.find(x => x.id === gid);
+        if (g) g.jobIds = reg.jobs.map(j => j.id).filter(id => g.jobIds.includes(id) || ids.includes(id));
+        setDirty();
+    }
 
     /** Flyt et job i listen. ID'et ændres ikke – kun rækkefølgen. */
     function moveJob(id, targetId, before) {
@@ -2045,14 +2327,6 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             g.cleanup = () => panel.cleanup?.();
             return g.body.replaceChildren(panel);
         }
-        if (g.tool === 'Grupper') {
-            const panel = groupsEl();
-            g.cleanup = () => {
-                removeGrpOutside?.();
-                removeGrpOutside = null;
-            };
-            return g.body.replaceChildren(panel);
-        }
         g.body.replaceChildren(h('div', { class: 'tool-blank', 'aria-label': g.tool }));
     }
 
@@ -2210,174 +2484,154 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     }
     const canScrollLock = () => views.length === 2 && !ui.windowed;
 
-    // ------------------------------------------------------------ Grupper
-    // Registreringer kan samles i grupper. Klik på en gruppe markerer dens
-    // registreringer (og indsætter de valgte felter, hvis man er ved at kopiere).
-    // Blyanten redigerer hvilke registreringer der er i gruppen; dobbeltklik
-    // omdøber den. Klikker man væk fra gruppen, gemmes den automatisk.
-    let grpEdit = null;
-    let grpRename = null;
-    let removeGrpOutside = null;
-
-    function groupsEl() {
-        removeGrpOutside?.();
-        removeGrpOutside = null;
-        const addGroupBtn = h(
-            'button',
-            {
-                type: 'button',
-                class: 'tool-btn grp-add',
-                title: 'Opret en ny gruppe (eller markér flere registreringer og tryk Ctrl+G)',
-                onclick: () => createGroup(active.selected.size > 1 ? selectedInOrder().map(j => j.id) : []),
-            },
-            h('span', { class: 'icon', html: icons.plus }),
-            'Ny gruppe',
-        );
-        const panel = h(
-            'div',
-            { class: 'tool-panel grp-panel' },
-            h('div', { class: 'grp-head' }, h('h3', { class: 'tool-heading' }, 'Grupper'), addGroupBtn),
-            copy.keys.size ? h('p', { class: 'tool-text copy-status' }, 'Klik på en gruppe for at indsætte de valgte felter i alle gruppens registreringer.') : null,
-            reg.groups.length
-                ? h('ul', { class: 'grp-list' }, reg.groups.map(groupItem))
-                : h('p', { class: 'tool-text grp-empty' }, 'Der er ingen grupper endnu. Tryk på “Ny gruppe”, eller markér flere registreringer og tryk Ctrl+G.'),
-        );
-        const editing = grpEdit ?? grpRename;
-        if (editing != null) {
-            const item = panel.querySelector(`.grp-item[data-id="${editing}"]`);
-            if (item) removeGrpOutside = onOutsideClick([item], finishGroupEdit);
+    // Felterne flugter: er et felt højere i det ene skema, får det andet skema luft
+    // (margin) over de næste felter, så de samme felter altid står ud for hinanden.
+    let alignRaf = 0;
+    let aligned = false;
+    function alignSplit() {
+        cancelAnimationFrame(alignRaf);
+        alignRaf = requestAnimationFrame(doAlign);
+    }
+    cleanups.push(() => cancelAnimationFrame(alignRaf));
+    function doAlign() {
+        const on = ui.scrollLock && canScrollLock();
+        if (aligned) {
+            root.querySelectorAll('.field.aligned').forEach(f => {
+                f.style.marginTop = '';
+                f.classList.remove('aligned');
+            });
+            aligned = false;
         }
-        return panel;
+        if (!on) return;
+        const [a, b] = views;
+        // Position i forhold til starten af det rulbare indhold (headeren øverst kan have forskellig højde)
+        const pos = (v, el) => el.getBoundingClientRect().top - v.pane.getBoundingClientRect().top + v.pane.scrollTop;
+        for (const [key, ra] of a.fieldRefs) {
+            const rb = b.fieldRefs.get(key);
+            if (!rb || !ra.wrap.isConnected || !rb.wrap.isConnected) continue;
+            const d = Math.round(pos(b, rb.wrap) - pos(a, ra.wrap));
+            if (Math.abs(d) < 1) continue;
+            const el = d > 0 ? ra.wrap : rb.wrap;
+            el.style.marginTop = `${(parseFloat(el.style.marginTop) || 0) + Math.abs(d)}px`;
+            el.classList.add('aligned');
+            aligned = true;
+        }
     }
 
-    function groupItem(g) {
-        const editing = grpEdit === g.id;
-        const renaming = editing || grpRename === g.id;
-        const members = () => g.jobIds.filter(id => reg.jobs.some(j => j.id === id)).length;
-        const count = h('span', { class: 'grp-count', title: 'Antal registreringer i gruppen' }, String(members()));
-        const nameEl = renaming
-            ? h('input', {
-                  type: 'text',
-                  class: 'grp-name-input',
-                  value: g.name,
-                  placeholder: 'Navn på gruppen',
-                  'aria-label': 'Navn på gruppen',
-                  oninput: e => {
-                      g.name = e.target.value;
-                      setDirty();
-                  },
-                  onkeydown: e => {
-                      if (e.key === 'Escape' || (e.key === 'Enter' && !editing)) {
-                          e.preventDefault();
-                          finishGroupEdit();
-                      } else if (e.key === 'Enter') {
-                          e.preventDefault();
-                          e.target.closest('.grp-item').querySelector('.grp-member input')?.focus();
-                      }
-                  },
-              })
-            : h(
-                  'button',
-                  {
-                      type: 'button',
-                      class: 'grp-name',
-                      title: copy.keys.size ? 'Indsæt de valgte felter i gruppens registreringer' : 'Klik for at markere gruppens registreringer – dobbeltklik for at omdøbe',
-                      onclick: e => e.detail < 2 && clickGroup(g),
-                      ondblclick: () => {
-                          grpRename = g.id;
-                          refreshTool('Grupper');
-                          focusGroupName(g.id);
-                      },
-                  },
-                  h('span', { class: 'grp-title' }, g.name),
-              );
-        const pencil = h('button', {
+    // ------------------------------------------------------------ Grupper (mapper i registreringsvinduet)
+    // En gruppe er en mappe i listen (image 14) – både ikonet og navnet er fede.
+    // Registreringer lægges i gruppen ved at markere dem og trække dem over mappen.
+    // Klik på mappen markerer gruppens registreringer (og indsætter de valgte felter,
+    // hvis man er ved at kopiere). Dobbeltklik omdøber; højreklik: omdøb eller slet.
+    function groupRow(g, n) {
+        const collapsed = collapsedGroups.has(g.id);
+        const nameEl = h('span', { class: 'group-name' }, g.name);
+        const fold = h('button', {
             type: 'button',
-            class: 'grp-edit' + (editing ? ' on' : ''),
-            title: editing ? 'Færdig – gem gruppen' : 'Rediger hvilke registreringer der er i gruppen',
-            'aria-label': editing ? `Færdig med ${g.name || 'gruppen'}` : `Rediger ${g.name}`,
-            'aria-pressed': String(editing),
-            html: icons.pencil,
-            onclick: () => (editing ? finishGroupEdit() : startGroupEdit(g.id)),
+            class: 'group-fold',
+            title: collapsed ? 'Vis gruppens registreringer' : 'Skjul gruppens registreringer',
+            'aria-label': collapsed ? `Vis registreringerne i ${g.name}` : `Skjul registreringerne i ${g.name}`,
+            'aria-expanded': String(!collapsed),
+            html: icons.folder,
+            onclick: e => {
+                e.stopPropagation();
+                if (collapsed) collapsedGroups.delete(g.id);
+                else collapsedGroups.add(g.id);
+                renderJobList();
+                jobList.querySelector(`.group-row[data-group="${g.id}"]`)?.focus();
+            },
         });
-        const item = h('li', { class: 'grp-item' + (editing ? ' editing' : ''), 'data-id': g.id }, h('div', { class: 'grp-row' }, nameEl, count, pencil));
-        if (editing) {
-            item.append(
-                h('p', { class: 'grp-help' }, 'Vælg de registreringer, der skal være i gruppen. Klik udenfor for at gemme.'),
-                h(
-                    'div',
-                    { class: 'grp-members', role: 'group', 'aria-label': `Registreringer i ${g.name || 'gruppen'}` },
-                    reg.jobs.map(j =>
-                        h(
-                            'label',
-                            { class: 'grp-member' },
-                            h('input', {
-                                type: 'checkbox',
-                                checked: g.jobIds.includes(j.id),
-                                'data-id': j.id,
-                                onchange: e => {
-                                    if (e.target.checked) g.jobIds = reg.jobs.map(x => x.id).filter(id => id === j.id || g.jobIds.includes(id));
-                                    else g.jobIds = g.jobIds.filter(id => id !== j.id);
-                                    count.textContent = String(members());
-                                    setDirty();
-                                },
-                            }),
-                            h('span', { class: 'grp-member-name' }, j.name),
-                            h('span', { class: 'grp-member-id' }, j.id),
-                        ),
-                    ),
-                ),
-                h(
-                    'div',
-                    { class: 'grp-actions' },
-                    h('button', { type: 'button', class: 'link-btn grp-delete', onclick: () => deleteGroup(g) }, 'Slet gruppe'),
-                ),
-            );
-        }
-        return item;
+        const li = h(
+            'li',
+            {
+                class: 'group-row' + (collapsed ? ' collapsed' : ''),
+                'data-group': g.id,
+                tabindex: '0',
+                role: 'option',
+                'aria-label': `Gruppe ${g.name}, ${n} ${n === 1 ? 'registrering' : 'registreringer'}`,
+                title: n ? 'Klik for at markere gruppens registreringer – dobbeltklik for at omdøbe' : 'Markér registreringer og træk dem hertil for at lægge dem i gruppen',
+                onclick: e => {
+                    if (e.detail > 1 || e.target.closest('input, .group-fold')) return;
+                    clickGroup(g);
+                },
+                oncontextmenu: e => {
+                    if (e.target.closest('input')) return;
+                    e.preventDefault();
+                    openGroupMenu(g, e.clientX, e.clientY);
+                },
+                onkeydown: e => {
+                    if (e.target !== li) return;
+                    if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), clickGroup(g));
+                    else if (e.key === 'F2') renameGroup(g);
+                    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        (e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.focus();
+                    }
+                },
+            },
+            fold,
+            nameEl,
+            h('span', { class: 'group-count' }, n ? String(n) : ''),
+        );
+        nameEl.addEventListener('dblclick', e => {
+            e.stopPropagation();
+            renameGroup(g);
+        });
+        return li;
     }
 
-    function focusGroupName(id) {
-        requestAnimationFrame(() => {
-            const input = root.querySelector(`.grp-item[data-id="${id}"] .grp-name-input`);
-            input?.focus();
-            input?.select();
+    function renameGroup(g) {
+        const li = jobList.querySelector(`.group-row[data-group="${g.id}"]`);
+        const nameEl = li?.querySelector('.group-name');
+        if (!nameEl) return;
+        const input = h('input', { type: 'text', class: 'job-rename group-rename', value: g.name, 'aria-label': 'Navn på gruppen' });
+        let done = false;
+        const finish = commit => {
+            if (done) return;
+            done = true;
+            const v = input.value.trim();
+            if (commit && v && v !== g.name) recordList('jobs', `omdøb gruppen “${g.name}”`, () => (g.name = v));
+            setDirty();
+            renderJobList();
+            jobList.querySelector(`.group-row[data-group="${g.id}"]`)?.focus();
+        };
+        input.addEventListener('keydown', e => {
+            e.stopPropagation();
+            if (e.key === 'Enter') finish(true);
+            if (e.key === 'Escape') finish(false);
         });
+        input.addEventListener('blur', () => finish(true));
+        input.addEventListener('click', e => e.stopPropagation());
+        input.addEventListener('dblclick', e => e.stopPropagation());
+        nameEl.replaceWith(input);
+        input.focus();
+        input.select();
     }
-    function startGroupEdit(id) {
-        grpEdit = id;
-        grpRename = null;
-        refreshTool('Grupper');
-    }
-    function finishGroupEdit() {
-        const g = reg.groups.find(x => x.id === (grpEdit ?? grpRename));
-        grpEdit = null;
-        grpRename = null;
-        if (g && !g.name.trim()) g.name = `Gruppe ${reg.groups.indexOf(g) + 1}`;
-        if (g) g.name = g.name.trim();
-        setDirty();
-        refreshTool('Grupper');
-        if (g) toast(`Gruppen “${g.name}” er gemt`);
-    }
+
+    // Ikon 4: ny tom gruppe (eller Ctrl+G / højreklik › Gruppér med de markerede)
     function createGroup(jobIds) {
-        if (grpEdit != null || grpRename != null) finishGroupEdit();
-        const g = { id: `g${Date.now().toString(36)}`, name: '', jobIds: [...jobIds] };
-        reg.groups.push(g);
-        grpEdit = g.id;
+        let g = null;
+        recordList('jobs', 'ny gruppe', () => {
+            let n = reg.groups.length + 1;
+            while (reg.groups.some(x => x.name === `Gruppe ${n}`)) n++;
+            g = { id: `g${Date.now().toString(36)}`, name: `Gruppe ${n}`, jobIds: [] };
+            reg.groups.push(g);
+            if (jobIds.length) setGroup(jobIds, g.id);
+        });
         setDirty();
-        if (groupOf('Grupper').tool !== 'Grupper') selectTool('Grupper');
-        else refreshTool('Grupper');
-        focusGroupName(g.id);
+        renderJobList();
+        const row = jobList.querySelector(`.group-row[data-group="${g.id}"]`);
+        row?.scrollIntoView({ block: 'nearest' });
+        renameGroup(g);
     }
-    // Ctrl+G eller højreklik › Gruppér: de markerede registreringer i en ny gruppe
     function groupSelected() {
         const ids = selectedInOrder().map(j => j.id);
-        if (ids.length < 2) return toast('Markér mindst to registreringer for at gruppere dem');
+        if (!ids.length) return toast('Markér de registreringer, der skal i gruppen');
         createGroup(ids);
     }
     function clickGroup(g) {
         const ids = reg.jobs.filter(j => g.jobIds.includes(j.id)).map(j => j.id);
-        if (!ids.length) return toast('Gruppen har ingen registreringer – tryk på blyanten for at vælge dem');
+        if (!ids.length) return toast('Gruppen er tom – markér registreringer og træk dem over mappen');
         active.selected = new Set(ids);
         active.anchor = ids[0];
         onSelectionChanged();
@@ -2385,12 +2639,27 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         else toast(`${ids.length} ${ids.length === 1 ? 'registrering' : 'registreringer'} i “${g.name}” er markeret`);
     }
     function deleteGroup(g) {
-        reg.groups = reg.groups.filter(x => x !== g);
-        grpEdit = null;
-        grpRename = null;
+        recordList('jobs', `slet gruppen “${g.name}”`, () => {
+            reg.groups = reg.groups.filter(x => x.id !== g.id);
+        });
         setDirty();
-        refreshTool('Grupper');
-        toast(`Gruppen “${g.name || 'uden navn'}” er slettet`);
+        renderJobList();
+        toast(`Gruppen “${g.name}” er slettet – registreringerne er beholdt`);
+    }
+    function openGroupMenu(g, x, y) {
+        closeRowMenu();
+        rowMenu = h(
+            'div',
+            { class: 'row-menu', role: 'menu', 'aria-label': `Gruppe ${g.name}` },
+            h('button', { type: 'button', role: 'menuitem', class: 'group-rename-item', onclick: () => (closeRowMenu(), renameGroup(g)) }, h('span', { class: 'icon', html: icons.pencil }), 'Omdøb gruppe'),
+            h('button', { type: 'button', role: 'menuitem', class: 'row-del group-del', onclick: () => (closeRowMenu(), deleteGroup(g)) }, h('span', { class: 'icon', html: icons.close }), 'Slet gruppe'),
+        );
+        document.body.append(rowMenu);
+        rowMenu.style.left = `${Math.max(4, Math.min(x, innerWidth - rowMenu.offsetWidth - 4))}px`;
+        rowMenu.style.top = `${Math.max(4, Math.min(y, innerHeight - rowMenu.offsetHeight - 4))}px`;
+        rowMenu.querySelector('button').focus();
+        rowMenu.addEventListener('keydown', e => e.key === 'Escape' && closeRowMenu());
+        removeRowMenu = onOutsideClick([rowMenu], closeRowMenu);
     }
 
     // ------------------------------------------------------------ Kopiér felter (Værktøj)
@@ -2458,34 +2727,74 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         return true;
     }
 
-    // Værktøj: vis/skjul de skjulte felter, kopiér felter og lås rulning.
-    function toolsEl() {
-        const n = hiddenFields().length;
-        const eyeBtn = h(
+    // Værktøj: værktøjerne er ikoner med navnet i grå tekst under. Forklaringer står
+    // bag et lille spørgsmålstegn (pop op). Gitter når der er plads, ellers en kolonne.
+    function helpBtn(title, paragraphs) {
+        return h(
             'button',
             {
                 type: 'button',
-                class: 'tool-btn show-hidden-btn' + (ui.showHidden ? ' on' : ''),
-                'aria-pressed': String(ui.showHidden),
+                class: 'help-btn',
+                title: `Om “${title}”`,
+                'aria-label': `Forklaring: ${title}`,
+                onclick: e => {
+                    e.stopPropagation();
+                    infoPopup(title, h('div', { class: 'explain-body' }, paragraphs.map(t => h('p', {}, t))));
+                },
+            },
+            '?',
+        );
+    }
+    function toolTile({ cls, icon, label, title, on = null, disabled = false, onclick, help }) {
+        return h(
+            'div',
+            { class: 'tool-tile' + (disabled ? ' disabled' : '') },
+            h(
+                'button',
+                {
+                    type: 'button',
+                    class: `tool-tile-btn ${cls}` + (on ? ' on' : ''),
+                    'aria-pressed': on == null ? null : String(on),
+                    disabled,
+                    title,
+                    'aria-label': `${label}${title && title !== label ? ` – ${title}` : ''}`,
+                    onclick,
+                },
+                h('span', { class: 'icon', html: icon }),
+            ),
+            h('div', { class: 'tool-tile-label' }, h('span', { class: 'tool-tile-name' }, label), help ? helpBtn(label, help) : null),
+        );
+    }
+    function toolsEl() {
+        const n = hiddenFields().length;
+        const canLock = canScrollLock();
+        const locked = ui.scrollLock && canLock;
+        const grid = h(
+            'div',
+            { class: 'tool-grid' },
+            toolTile({
+                cls: 'show-hidden-btn',
+                icon: ui.showHidden ? icons.eye : icons.eyeOff, // øje med streg = felterne er skjult
+                label: ui.showHidden ? 'Skjul felterne' : 'Vis skjulte felter',
+                title: !n ? 'Der er ingen skjulte felter' : ui.showHidden ? 'Skjul felterne igen' : `Vis alle skjulte felter (${n})`,
+                on: ui.showHidden,
                 disabled: !n,
-                title: !n ? 'Der er ingen skjulte felter' : ui.showHidden ? 'Skjul felterne igen' : 'Vis alle skjulte felter',
                 onclick: () => {
                     ui.showHidden = !ui.showHidden;
                     views.forEach(renderForm);
                     refreshTool('Værktøj');
                 },
-            },
-            // Øje med streg over, når felterne er skjult; åbent øje når de vises
-            h('span', { class: 'icon', html: ui.showHidden ? icons.eye : icons.eyeOff }),
-            h('span', {}, !n ? 'Ingen skjulte felter' : ui.showHidden ? 'Skjul felterne igen' : `Vis alle skjulte felter (${n})`),
-        );
-        const copyBtn = h(
-            'button',
-            {
-                type: 'button',
-                class: 'tool-btn copy-btn' + (copy.mode ? ' on' : ''),
-                'aria-pressed': String(copy.mode),
-                title: copy.mode ? 'Indsæt de valgte felter i de markerede registreringer' : 'Kopiér felter til andre registreringer',
+                help: [
+                    'Viser de felter, der er skjult i skemaet – enten fordi du selv har skjult dem (de tre prikker › Skjul felt), eller fordi skabelonen skjuler dem.',
+                    'Øjet med en streg over betyder, at felterne er skjult. Tryk igen for at skjule dem.',
+                ],
+            }),
+            toolTile({
+                cls: 'copy-btn',
+                icon: icons.copy,
+                label: copy.mode ? (copy.keys.size ? 'Indsæt felter' : 'Annuller') : 'Kopiér felter',
+                title: copy.mode ? (copy.keys.size ? 'Indsæt de valgte felter i de markerede registreringer' : 'Annuller kopiering') : 'Kopiér felter til andre registreringer',
+                on: copy.mode,
                 onclick: () => {
                     if (!copy.mode) {
                         copy.keys.clear();
@@ -2495,33 +2804,22 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                     if (!copy.keys.size) return clearCopy();
                     pasteCopied();
                 },
-            },
-            h('span', { class: 'icon', html: icons.copy }),
-            h('span', {}, copy.mode ? (copy.keys.size ? 'Indsæt i markerede registreringer' : 'Annuller kopiering') : 'Kopiér felter'),
-        );
-        const status = copy.mode
-            ? h(
-                  'p',
-                  { class: 'tool-text copy-status' },
-                  copy.keys.size
-                      ? `${copy.keys.size} ${copy.keys.size === 1 ? 'felt' : 'felter'} valgt: ${[...copy.keys.keys()].map(k => fieldDef(k).label).join(', ')}. Markér registreringerne i registreringsvinduet og tryk på knappen igen for at indsætte.`
-                      : 'Klik på de felter i skemaet, der skal kopieres. De får en blå kant.',
-                  ' ',
-                  h('button', { type: 'button', class: 'link-btn', onclick: clearCopy }, 'Annuller'),
-              )
-            : h('p', { class: 'tool-text' }, 'Tip: Hold Ctrl nede og klik på felterne, slip Ctrl, markér registreringerne og tryk Ctrl+V.');
-        const canLock = canScrollLock();
-        const locked = ui.scrollLock && canLock;
-        const lockBtn = h(
-            'button',
-            {
-                type: 'button',
-                class: 'tool-btn scroll-lock-btn' + (locked ? ' on' : ''),
-                'aria-pressed': String(locked),
+                help: [
+                    'Tryk på værktøjet, og klik på de felter i skemaet, der skal kopieres – de får en blå kant.',
+                    'Markér derefter de registreringer i registreringsvinduet, felterne skal ind i, og tryk på værktøjet igen for at indsætte.',
+                    'Genvej: Hold Ctrl nede og klik på felterne, slip Ctrl, markér registreringerne og tryk Ctrl+V. Esc annullerer.',
+                ],
+            }),
+            toolTile({
+                cls: 'scroll-lock-btn',
+                icon: icons.scrollLock,
+                label: 'Scroll lock',
+                title: !canLock ? 'Kan bruges, når to skemaer står ved siden af hinanden (split screen)' : locked ? 'Lås rulningen op igen' : 'Rul de to skemaer samtidig, så felterne flugter',
+                on: locked,
                 disabled: !canLock,
-                title: !canLock ? 'Kan bruges, når to skemaer står ved siden af hinanden (split screen)' : locked ? 'Lås rulningen op igen' : 'Rul de to skemaer samtidig, så de flugter med hinanden',
                 onclick: () => {
                     ui.scrollLock = !ui.scrollLock;
+                    alignSplit();
                     if (ui.scrollLock) {
                         const other = views.find(x => x !== active);
                         if (other) other.pane.scrollTop = active.pane.scrollTop;
@@ -2529,23 +2827,28 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                     refreshTool('Værktøj');
                     toast(ui.scrollLock ? 'Scroll lock: de to skemaer ruller nu samtidig' : 'Scroll lock er slået fra');
                 },
-            },
-            h('span', { class: 'icon', html: icons.scrollLock }),
-            h('span', {}, 'Scroll lock'),
+                help: [
+                    'Når to skemaer står ved siden af hinanden (split screen), ruller de samtidig, så de samme felter står ud for hinanden.',
+                    'Er et felt højere i det ene skema, får det andet skema luft mellem felterne, så felterne altid flugter.',
+                    'Træk en registrering over på skemaet for at få to skemaer ved siden af hinanden.',
+                ],
+            }),
         );
-        return h(
-            'div',
-            { class: 'tool-panel' },
-            h('h3', { class: 'tool-heading' }, 'Skjulte felter'),
-            eyeBtn,
-            h('a', { href: '#/indstillinger', class: 'tool-link' }, 'Rediger skabeloner under Indstillinger'),
-            h('h3', { class: 'tool-heading' }, 'Kopiér felter'),
-            copyBtn,
-            status,
-            h('h3', { class: 'tool-heading' }, 'Split screen'),
-            lockBtn,
-            h('p', { class: 'tool-text' }, canLock ? (locked ? 'De to skemaer ruller samtidig.' : 'Lås rulningen, så de to skemaer ruller samtidig og flugter.') : 'Træk en registrering over på skemaet for at få to skemaer ved siden af hinanden.'),
-        );
+        const status = copy.mode
+            ? h(
+                  'p',
+                  { class: 'tool-text copy-status' },
+                  copy.keys.size ? `${copy.keys.size} ${copy.keys.size === 1 ? 'felt' : 'felter'} valgt: ${[...copy.keys.keys()].map(k => fieldDef(k).label).join(', ')}` : 'Klik på de felter, der skal kopieres',
+                  ' ',
+                  helpBtn('Kopiér felter', [
+                      'De valgte felter har en blå kant. Markér de registreringer, felterne skal ind i, og tryk på værktøjet igen for at indsætte.',
+                      'Klikker du på en gruppe i registreringsvinduet, indsættes felterne i alle gruppens registreringer.',
+                  ]),
+                  ' ',
+                  h('button', { type: 'button', class: 'link-btn', onclick: clearCopy }, 'Annuller'),
+              )
+            : null;
+        return h('div', { class: 'tool-panel tool-panel-grid' }, grid, status);
     }
 
     // Feltet brugeren står i (i det aktive skema), fremhæves med fed i navigationen.
@@ -2843,6 +3146,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             jobsWin = wm.add(jobsPanel, { title: 'Registreringsvindue', rect: jobsRect, kind: 'jobs' });
             toolsWin = wm.add(toolsPanel, { title: 'Værktøjer', rect: toolsRect, kind: 'tools' });
             mainGroup.win = toolsWin;
+            jobsPanel.insertBefore(listTools, jobList); // ikonerne under den blå overskrift (image 13)
             views.forEach((v, i) => openViewWindow(v, viewRects[i]));
             workspace.append(winDrop);
             layoutWindows();
@@ -2855,6 +3159,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             const main = views.reduce((a, b) => (b.lastEdit > a.lastEdit ? b : a), active);
             views.splice(0, views.length, main);
             mergeToolGroups(); // alle værktøjer tilbage i værktøjsmenuen
+            imageWins.splice(0); // billedvinduerne lukkes
+            jobsTools.append(listTools); // ikonerne tilbage i den hvide header (image 12)
             wm.destroy();
             wm = jobsWin = toolsWin = null;
             main.win = null;
@@ -2908,7 +3214,10 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         wm?.destroy();
     });
 
-    const onResize = () => views.forEach(v => v.form.querySelectorAll('textarea').forEach(autosize));
+    const onResize = () => {
+        views.forEach(v => v.form.querySelectorAll('textarea').forEach(autosize));
+        alignSplit();
+    };
     window.addEventListener('resize', onResize);
     cleanups.push(() => window.removeEventListener('resize', onResize));
     cleanups.push(closeSpellMenu);
@@ -2923,7 +3232,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     const startWindowed = ui.windowed;
     ui.windowed = false;
 
-    panelHeadWrap.append(panelHead, addBtn, h('div', { class: 'jobs-search-wrap' }, jobSearch, h('span', { class: 'icon', html: icons.search })), headMenu);
+    panelHeadWrap.append(panelHead, h('div', { class: 'jobs-search-wrap' }, jobSearch, h('span', { class: 'icon', html: icons.search })), headMenu);
     toolsPanel.append(grip, toolTabs, toolBody);
     jobsPanel.append(panelHeadWrap, jobList);
     side.append(sideSplit, jobsPanel, toolsPanel);

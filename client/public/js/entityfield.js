@@ -6,7 +6,9 @@
 //    - Når man skriver: højst 5 forslag. Entiteter der allerede er brugt i
 //      registreringen kommer først – men kun hvis det skrevne matcher navnet
 //      eller et alias.
-//    - Skriver man et alias, vises "Mente du …?" med entitetens navn.
+//    - Mulighederne viser både entitetens navn og dens alias. Skriver man et
+//      alias, gemmes entiteten (navnet).
+//    - Listen går altid nedad – den står altid under feltet.
 //    - Kun entiteter fra listen kan gemmes (Fejlhåndtering i SPEC.md).
 //
 // multiField: flere indtastninger i ét felt (Emne og felterne i Omhandler).
@@ -123,7 +125,7 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
                         onmousemove: () => setActive(i, false),
                     },
                     h('span', { class: 'ent-name' }, x.e.name),
-                    x.alias ? h('span', { class: 'ent-alias' }, ` (alias: ${x.alias})`) : null,
+                    x.e.aliases?.length ? h('span', { class: 'ent-alias' + (x.alias ? ' hit' : '') }, ` (${x.e.aliases.join(', ')})`) : null,
                     showType ? h('span', { class: 'ent-type' }, x.e.type) : null,
                 ),
             ),
@@ -145,6 +147,8 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
     // "Mente du …?" når der står et alias i feltet
     function updateHint(keep = false) {
         clearTimeout(hintTimer);
+        hint.replaceChildren(); // "Mente du …?" er erstattet af alias i mulighederne (SPEC.md)
+        return;
         const text = input.value.trim();
         const byAlias = text && !findByName(types, text) ? findByAlias(types, text) : null;
         if (!byAlias) {
@@ -191,14 +195,9 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
     }
+    // Listen går kun nedad – den står altid under feltet (SPEC.md)
     function place() {
         wrap.classList.remove('up');
-        const scroller = input.closest('.skema-pane, .float-body');
-        const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: innerHeight };
-        const r = input.getBoundingClientRect();
-        const below = Math.min(bounds.bottom, innerHeight) - r.bottom;
-        const above = r.top - Math.max(bounds.top, 0);
-        if (below < Math.min(list.offsetHeight, 240) + 8 && above > below) wrap.classList.add('up');
     }
 
     // ---------------------------------------------------------------- Værdi
@@ -228,12 +227,9 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
         const text = input.value.trim();
         if (onPick) {
             // Tilføj-feltet i et felt med flere indtastninger
-            const hit = findByName(types, text);
+            const hit = findByName(types, text) || findByAlias(types, text);
             if (hit) return choose(hit.name);
-            if (text) {
-                const byAlias = findByAlias(types, text);
-                showMsg(byAlias ? `“${text}” er et alias. Vælg “${byAlias.name}”.` : `“${text}” findes ikke som entitet. Opret den under “Opret entitet”.`);
-            }
+            if (text) showMsg(`“${text}” findes ikke som entitet. Opret den under “Opret entitet”.`);
             input.value = '';
             return onCancel?.();
         }
@@ -241,12 +237,10 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
             if (mixed) return wrap.render(true);
             return choose('');
         }
-        const hit = findByName(types, text);
+        // Kun entiteter fra listen kan gemmes; et alias giver entiteten
+        const hit = findByName(types, text) || findByAlias(types, text);
         if (hit) return choose(hit.name);
-        // Kun entiteter fra listen kan gemmes; et alias får "Mente du …?"
-        const byAlias = findByAlias(types, text);
-        showMsg(byAlias ? '' : `“${text}” findes ikke som entitet. Vælg fra listen, eller opret den under “Opret entitet”.`);
-        if (byAlias) hintTimer = setTimeout(() => hint.replaceChildren(), 6000);
+        showMsg(`“${text}” findes ikke som entitet. Vælg fra listen, eller opret den under “Opret entitet”.`);
         wrap.render(mixed);
     }
 
@@ -393,20 +387,14 @@ export function multiField(hidden, { id, label, adder, onOp }) {
         adderEl.querySelector('input:not([type=hidden])').focus();
     }
 
+    // Klik på en indtastning markerer den (lyseblå); Delete eller Backspace fjerner den
     function chipEl(v) {
-        const x = h('button', {
-            type: 'button',
-            class: 'chip-x',
-            title: `Fjern “${v}”`,
-            'aria-label': `Fjern ${v}`,
-            html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
-            onclick: e => {
-                e.stopPropagation();
-                onOp({ remove: v });
-                addBtn.focus();
-            },
-        });
-        const chip = h('span', { class: 'chip chip-value', role: 'listitem', tabindex: '0', title: v, 'data-value': v }, h('span', { class: 'chip-text' }, display(v)), x);
+        const chip = h(
+            'span',
+            { class: 'chip chip-value', role: 'listitem', tabindex: '0', title: `${v} – markér og tryk Delete for at fjerne`, 'aria-label': `${v} (tryk Delete for at fjerne)`, 'data-value': v },
+            h('span', { class: 'chip-text' }, display(v)),
+        );
+        chip.addEventListener('click', () => chip.focus());
         chip.addEventListener('keydown', e => {
             if (e.key === 'Backspace' || e.key === 'Delete') {
                 e.preventDefault();

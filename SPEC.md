@@ -68,15 +68,16 @@ The settings tab should have features like:
 
 Users are able to use templates in the way describe in this section as well as the way it is described in the section “Settings”
 
-Users should be able to hide fields that they don't need. This is done by pressing the three dots to the right of the field, which shows an option called “skjul felt”. Users are not able to hide required fields. Users are able to bring back fields that they have hidden by clicking a "plus" icon, which is placed in the top toolbar to the right of the "save" icon. The fields that appear when clicking this icon are grouped in their initial groups. If the user hides a field which has text in it, the text is saved. Hiding a field should not delete it, it should just not show it. When a field is added back in, it has the same text/values that it had when it was hidden
+Users should be able to hide fields that they don't need. This is done by pressing the three dots to the right of the field, which shows an option called “skjul felt”. Users are not able to hide required fields. Users are able to bring back fields that they have hidden by clicking a "plus" icon. The fields that appear when clicking this icon are grouped in their initial groups. If the user hides a field which has text in it, the text is saved. Hiding a field should not delete it, it should just not show it. When a field is added back in, it has the same text/values that it had when it was hidden
 
 ### **Saving templates**
 
 Users can save templates based on what fields they have hidden. Two buttons are added to the toolbar which also has the "save" icon, one with the text "Save Template" and the with the text "Add Template". **Save Template** This button saves the current layout of fields, meaning which fields are hidden. The user is prompted to name the template, and it is then moved to a dropdown menu under the *Add Template* button. **Add Template** Adding a template to a registreringsskema hides the fields specified by the template.
+Make sure under the add template under any circumstance it does not say null
 
 #### **Generally about templates**
 
-Saved templates are usable between registreringsskemaer. If a user makes a template, they can apply it to any registreringsskema. Templates are saved locally. The user should be able to delete templates in the drop-down menu under **Add Template**
+Saved templates are usable between registreringsskemaer. If a user makes a template, they can apply it to any registering's schema manually. Selecting multiple schemas then pressing add template will add that template to those schemas. Templates are saved locally to that schema. The user should be able to delete templates in the drop-down menu under **Add Template**
 
 ## Registrerings sedler
 
@@ -95,6 +96,7 @@ En side hvor man kan indtaste basale informationer om registrering sedlen for in
 Designet over siden kan ses i mappen “design-images” på “image 5”. I den vestre side (ca. ⅔) er registreringsskemaet (også kaldt skema). Her indsætter brugeren værdierne i de forskellige felter en registrering består af. Til højre øverst er "Registreringer", også kaldet registreringsvinduet, som er en liste med de forskellige registreringer, som hver har et skema tilknyttet. Til højre nederst, er der forskellige tools (Navigation, Værktøj, Noter, Opret entitet og en burger menu(til at udvide, så man kan se flere muligheder)).
 Generelt kan man scrolle igennem de forskellige dele, enten ved at bruge musehjulet eller at holde nede på scrollbarens handle og trække den op eller ned.
 Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den standard scrollbar.
+Selvom vi beder om dynamisk størrelse, når man ændre vindues størrelsen, skal overskrifterne som “Registreringer” og “Navigation” have skriftstørrelse 24, samt at navnet på hver registreringsskema i registreringsvinduet skal have skriftstørrelse 20
 
 **Registrerings Vindue:**
 
@@ -114,6 +116,12 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
   - slet registrering: denne funktionalitet skal slette den valgte registrering.
 - Alle ændringer i denne menu skal kunne fortrydes både med ctrl z og fortryd knappen. Hertil skal man også benytte redo pilen eller ctrl y.
 - Slettes en registrering og man så benytter ctrl z skal den slettede registrering bliver gendannet. Benyttes redo eller ctrl y skal registreringen slettes igen uden pop op.
+- På image 12 i design images er registreringsvinduet når GUI’en er den låste version. Her er ikonerne i den hvide header.
+- På image 13 i design images er registreringsvinduet når GUI’en er fri. Her kommer ikonerne under den blå header med søgefunktionen
+  - Det første ikon er sorteringsfunktionen
+  - Det andet ikon er til at markere / fjerne markeringen for alle registreringer
+  - det 3\. ikon er til at tilføje en ny registrering
+  - det 4\. ikon er til at tilføje en ny tom gruppe Det kan ses i image 14\. En mappe holder registreringer. Man tilføjer registreringer til gruppen, ved at markerer registreringer og “trække” dem over mappen. Både teksten og ikonet ved en gruppe (overskrift) skal være fed.
 
 **Split screen:**
 
@@ -145,24 +153,23 @@ Scrollbaren skal have samme design som i image 5 og image 6 i stedet for den sta
   - Når man klikker på boksen, skal musemarkøren være længst til venstre når kassen er tom.
   - Når man skal skrive med bold, italic, underline skal man kunne bruge et shortcut og ikonet skal indikere at den er aktiveret / deaktiveret
   - Man kan også tilføje noter til specifikke felter i skemaet. Hvis man trykker på de tre prikker på et felt og vælger “Tilføj Note”, skal man dirigeres over i “Noter” vinduet, hvor man kan begynde at skrive noten med det samme.
-  - Hvis der er en note til et specifikt felt, tilføjes et rødt clips ikon ligesom på image 7 under design-images. SVG filen til dette ikon er under “Icons” mappen og hedder “clip\_icon\_half”. klipset skal sidde således den flade side som peger nedad rammer toppen af feltet perfekt.
+  - Hvis der er en note til et specifikt felt, tilføjes et rødt clips ikon ligesom på image 7 under design-images. Clipsens højre side skal flugte med den venstre prik i feltets tre prikker. SVG filen til dette ikon er under “Icons” mappen og hedder “clip\_icon\_half”. klipset skal sidde således den flade side som peger nedad rammer toppen af feltet perfekt.
   - Hvis der er flere noter tilknyttet det samme felt, sidder flere clips ikoner fast på feltet. Dette kan også ses på image 7\.
   - Hvis man trykker på et clip ikon som sidder fast på et felt, skal “noter” åbne op og vinduet rullet ned til den tilknyttede note, så den kan ses.
   - I registeringsvinduet skal der vises én (uanset om der er flere noter tilknyttet det skema) clips ikon (SVG filen hedder clip\_icon\_whole) på højre side, som vist på image 7\.
+  -
 - Værktøj tab:
+  - This tab should contain icons as the tools with the name of the tool in gey text under the icon any descriptive text about the tool should have a tiny question mark icon next to the text and that when pressed open a dialog that explains the tool. the tools should be in a grid layout if the menu is wide enough otherwise vertical column.
   - Add a tool that unhides all the hidden fields if the user had any hidden in the template they are using the tool. should be a simple eye icon and a eye icon with a line over when they are hidden.
   - Add a tool that does the following: when you press it, it enables copying so you press the fields in the schema you want to copy. the selected fields are marked with a blue line around. then you also select the schemas in the registreringsvindue then press the tool again to paste the selected fields in the selected schemas.
     - The copy feature is also available if the user presses and holds ctrl and then select fields then releases ctrl and select the schemas and press ctrl \+ v to copy the selected fields in the selected schemas
-  - add a tool that when in fixed view you can lock the scroll when you scroll in one split view it scrolls the same so that they align with eachother. this tool should be a icon with a scroll lock text.
+  - add a tool that when in fixed view you can lock the scroll when you scroll in one split view it scrolls the same so that they align with eachother. this tool should be a icon with a scroll lock text. If one side has a field that is larger vertically then the other side should have white space between the fields to make sure that every field is net to each other at all times
 - Opret entitet tab:
   - Denne tab skal have en drop down menu der vælger hvilket punkt der skal oprettes entitet fx. person, organisation, stedangivelse. mm (tjek sam-guide for hvilke felter der har disse entiteter).
   - Så skal der være et tekstfelt hvor du kan skrive navnet på den nye entitet.
   - Man skal også kunne tilføje alias til en entitet. Et firma TestFirmaCorp kan f.eks. have et alias TestFirma, hvis de tidligere har heddet det. Der behøver ikke at være alias, for at oprette entiteten
-  - Man kan klikke på en “opret entitet” knap, som viser en lille checkmark der siger den var oprettet successful og forsvinde igen efter 6 sekunder. Hvis man ikke har udfyldt de nødvendige felter, får man en lille fejlmeddelelse om at man skal udfylde de manglende felter.
+  - Man kan klikke på en “opret entitet” knap, som viser en lille checkmark der siger den var oprettet successful og forsvinde igen efter 3 sekunder. Hvis man ikke har udfyldt de nødvendige felter, får man en lille fejlmeddelelse om at man skal udfylde de manglende felter.
   - Når en entitet er oprettet, er den tilgængelig på tværs af brugere og på tværs af hele systemet.
-- Grupper tab:
-  - I denne tab skal det være muligt at gruppere skemaer i regisrerings menuen. Den skal have et “+” knap til at oprette en gruppe hvorefter man indtaser et navn derefter kan man vælge de skemaer der skal ind i gruppen. Når man klikker væk fra gruppen gemmer den automatisk. Hvis man klikker på guppen markere den alle de skemaer i gruppen. Hvis man har valgt flere felter til kopiering og derefter trykker på en gruppe ville den kopiere alle de felter ind på den gruppe. Man skal kunne redigere i gruppen ved at trykke på en blyant for at redigere skemaer i gruppen. dobbelt klik på gruppen for at redigere navn.
-    - Hvis man markere flere skemaer og derefter trykker ctrl \+ g eller venstreklikker på en af skemaerne i registrerings menuen ville der være en yderlig mulighed for at gruppere. hvis en af disse måder bliver brugt ville den automatisk åbne gruppe menuen så man kan navngive den.
 - Hjælp tab:
 
 ### Error handling
@@ -181,7 +188,8 @@ Some actions are not allowed and should be handled in different ways
 - For fields where the user picks an option from a drop-down menu, the stated options in the dropdown menu are the only allowed entries. The user can type in free-text to search the menu, but only the exact options are allowed.
 -
 
-**Vindue baseret gui**
+# Vindue baseret gui
+
 Tilføj en funktionsknap oppe i top bjælken hvor gem, tilbage, undo osv. er placeret. Denne knap skal sættes over til venstre på baren på venstre side af undo knappen. Denne knap skal være en knap der kan sættes på “et vindue” eller “flere vinduer”. Dette betyder at “et vindue” skal være et ikon af et vindue, og "flere vinduer” skal være et ikon af flere stacked vinduer. Når man hover over skal det sige enten “åben vindue baseret gui” eller “lås vindue baseret gui”. Trykkes knappen skifter ikonet.
 
 - Denne funktionalitet skal kun fungere hvis knappen er blevet aktiveret.
@@ -196,6 +204,7 @@ Tilføj en funktionsknap oppe i top bjælken hvor gem, tilbage, undo osv. er pla
   - Man skal også kunne trække de individuelle tools ud fra tools menuen. Hvis man trækker to tools oven på hinanden igen skal de merges ind i den samme menu. Det sidste tool som ikke er trukket ud af den originale menu vil forblive og kan ikke trækkes ud.
   - Rezising af disse vinduer skal kunne ske i alle hjørner og alle kanter.
   - Hvis browservinduet gøres mindre, skal resten af vinduerne justeres så man stadig kan se/rykke på alt.
+  - Hvis en registrering indeholder et billede, skal man kunne trække billedet ud som et separat vindue ligesom man kan med tools. Billedet skal have et kryds så man kan lukke det igen. Derudover skal thumbnailen af billedet som er på skemaet forblive. Man kan kun fjerne billedet ved at trykke kryds eller hvis vindues baseret gui stopper.
   - Slås vindues baseret gui fra, sker følgende.
     - Alle ændringer gemmes på de åbne skemaer.
     - Det sidst ændrede skema bliver hoved skemaet som er valgt.
@@ -204,15 +213,21 @@ Tilføj en funktionsknap oppe i top bjælken hvor gem, tilbage, undo osv. er pla
 
 - Gøres browservinduet for lille skal indstillingerne sættes til hvis vindues baseret gui var slået fra.
 
+
+
+
 **Header:**
 Den hvide header under den blå (som altid er tilstede), skal altid være synlig inde på registeringsskemasiden.
 
 - At trykke på det 1\. ikon (længst til venstre) lukker registreringsskema siden og åbner “Aktuelle Jobs” siden. Hvis skemaet ikke er gemt kommer et pop-up op (i samme designstil som resten af billederne i DesignImages) hvor der står “Ikke gemte ændringer i registreringen. Hvis du lukker uden at gemme, går ændringerne tabt.” med et efterfølgende understreget “se detaljer”. Hvis man trykker på “se detaljer” vises hvilke registreringer og felter der er blevet ændret (hvad det var før og hvad det er efter). Neden under teksten er tre knapper: “Luk uden at gemme”, “Annuller” og “Gem”. Gem skal være mørkeblå og resten skal være hvide.
 - At trykke på det 2\. ikon gemmer registreringen og alle dens tilhørende skemaer. Hvis man har trykket på fortryd indtil der ikke er mere skal gem knappen vise alt er gemt da der ikke er sket nogen ændringer. Det samme gælder hvis man redigere et tomt felt og sletter det igen er der ikke sket nogen ændringer skal gem knappen vise alt er gemt
-- At trykke på det 3\. ikon gør ikke noget
-- Det 4\. ikon med et forstørrelsesglas og teksten “Find fejl” skal ikke bruges
-- At trykke på det 5\. ikon laver en undo på det nuværende registreringsskema i felterne (ctrl \+ z) skal være shore cuttet for at undo
-- at trykke på det 6\. ikon er en redo knap der dukker op hvis du har trykket undo (ctrl \+ y) skal være shortcut for redo
+- det 3\. ikon er en undo på det nuværende registreringsskema i felterne (ctrl \+ z) skal være shore cuttet for at undo
+- det 4\. ikon er en redo knap, der normalt er grå (deaktiveret), og så bliver sort (aktiv), hvis du har trykket undo. (ctrl \+ y) skal være shortcut for redo
+- At trykke på det 5\. ikon skal ikke gøre noget, men ikonet skal ligne en “eksporter” funktion
+- Den 6\. er til at gemme skabelonen, som er beskrevet under Templates
+- Den 7\. er til at tilføje skabelon, som er beskrevet under Templates
+- Den 8\. er til at tilføje skjulte felter tilbage i skemaet, (beskrevet i templates). Dens ikon skal være et øje med en streg over, som indikere skjult indhold. Den skal være grå hvis man ikke har har skjult nogle felter i skemaet og sort hvis der er skjulte felter (både hvis man selv manuelt har fjernet dem eller hvis man bruger en skabelon)
+- Det 9\. ikon er toggle mellem vindues basseret GUI og låst GUI. Dette er beskrevet længere oppe. Dens venstre kant skal være lidt tykkere end de andre, så den ser mere adskilt ud.
 
 Menu for registrerings job
 
@@ -252,12 +267,17 @@ Menu for registrerings job
 - Man skal også kunne klikke på filen for forstørret format og så have en knap ved siden af krydset der åbner filen i nyt vindue. Når den er i et nyt vindue og du klikker på et andet registrerings job ville filen følge det registrerings job man er på automatisk.
 - Start og slut dato skal begge følge denne opsætning.
   - Det skal være et felt, hvor man skriver “dag-måned-år” i feltet.
-- Felterne “Emne” og alle felter under i “Omhandler” skal kunne have flere indtastninger i ét felt. Hver indtastning/kategori bliver omringet af sin egen grå boks, og der er et plus til højre for det. Et eksempel kan ses i image 11
+- Felterne “Emne” og alle felter under i “Omhandler” skal kunne have flere indtastninger i ét felt. Hver indtastning/kategori bliver omringet af sin egen grå boks, og der er et plus til højre for det. Et eksempel kan ses i image 11\. Når man vælger en kategori (f.eks. emne) skal feltet først blive gråt når man har valgt en. Den skal ikke fyldes ud med grå når man kigger igennem kategori mulighederne. Kategorimulighederne bliver vist fra det samme sted relativt til feltet, så den flytter sig altså ikke, hvis der er indtastninger i feltet. Man kan fjerne disse indtastninger igen, ved at markere dem og trykke på delete eller backspace. Den markerede får den lyseblå farve specificeret under Important notes i denne fil.
 - Alle felter med entiteter skal vise en dropdown med alle mulige entiteter for det felt inklusiv dem som bliver oprettet.
 - Når man skriver i felter der skal have entiteter, skal der også komme en 5 felters lang dropdown menu med forslag til entitet, basseret på hvad brugeren allerede har skrevet i feltet. Hvis brugeren tidligere har brugt en entitet i registreringen, skal disse priorities (men kun vises hvis bogstaverne brugeren har skrevet matcher entitetens navn eller alias)
-- Hvis man skriver en entitet i et felt, og man skriver et alias, skal der komme en lille besked med “mente du …?”, med dens entitets navn.
-
-
+  - VIGTIG: Denne dropdown menu må kun gå ned ad. Den skal altid være under det felt man skriver i.
+- Mulighederne i dropdown skal indeholde både entitet navnet og dens aliaser
+- Datoer ændres til format ÅÅÅÅ-MM-DD. Med lysegrå skrift skal der stå ÅÅÅÅ-MM-DD i startdato og slutdato inden det bliver trykket på
+- Sektionerne Rettigheder og Administration skal byttes rundt, så administration står nederst. Dette skal også opdateres i Navigation under værktøjer
+- Under Rettigheder sektionen skal Tilgængelighed og Ophavsretsstatus vælges som en drop down menu ligesom Aftalestatus og Juridiske begrænsninger. Der skal heller ikke være noget default tekst i feltet. Der skal ikke være en “fold ud” pil på nogle af de her felter. Man åbner menuen ved at trykke på feltet og lukker menuen ved at vælge en mulighed eller trykke uden for menuen
+- Under de tre prikker på et felt skal en “forklar” mulighed være. Hvis man trykker på  den, kommer der en pop up med en forklaring og et eksempel af feltet. Man kan lukke popup’en ved at trykke på et kryds, eller bare trykke uden for popup’en
+- Benyttes fortydknappen eller ctrl-z i et skema skal ens view hoppe hen så man kan se denne ændring. Her skal der tages højde for om headeren er nede eller ej, så hvis den er nede skal viewet ændres så man kan se overskriften (for feltet der ændres) lige under headeren.
+- Hvis der skrives i et felt i et valgt skema og man går til et andet skema, hvis der så trykkes fortryd eller ctrl-z skal man guides tilbage til det andet skema og det felt man ændrede i. Dette betyder der skal holdes en kø ift fortydelser så man altid kan bliver ført det rigtige sted hen og derved altid blive gjort opmærksom på hvor der er sket en ændring.
 
 # Setting up server
 

@@ -1885,7 +1885,8 @@ textarea.settings-input { resize: vertical; }
     position: absolute;
     /* Clipset (24 px) er skåret over ved y = 10,25: den flade ende rammer præcis feltets øverste kant */
     top: -10.25px;
-    right: 18px;
+    /* Clipsets højre side flugter med den venstre af de tre prikker (højre kant af prikken) */
+    right: 28.25px;
     z-index: 4;
     display: flex;
     flex-direction: row-reverse;
@@ -2581,3 +2582,183 @@ body.resize-ne, body.resize-ne *, body.resize-sw, body.resize-sw * { cursor: nes
 }
 .tpl-add-section { align-self: flex-start; margin-top: 10px; }
 .tpl-empty { margin: 6px 4px; }
+
+/* ================================================================ Runde 15 */
+
+/* ---------------------------------------------------------------- Faste skriftstørrelser (SPEC.md)
+   Uanset vinduets størrelse: overskrifterne ("Registreringer", værktøjsfanerne)
+   er 24 px, og navnene i registreringsvinduet er 20 px. */
+.jobs-panel .panel-head { font-size: 24px; }
+.job-list .job-row { font-size: 20px; }
+.tool-tabs .tool-tab[data-tool] { font-size: 24px; }
+
+/* ---------------------------------------------------------------- Header */
+/* 4. ikon (gentag) er gråt indtil man har fortrudt; 8. ikon (skjulte felter) gråt når intet er skjult */
+.hist-redo[hidden] { display: flex; }
+/* 9. ikon (vindue baseret gui): lidt tykkere venstre kant, så den står adskilt */
+.skema-tools .win-toggle { border-left: 3px solid var(--mid-gray); }
+
+/* Registreringsvinduets ikoner (image 12–14) */
+.list-tools { display: flex; align-items: stretch; height: 100%; background: var(--white); }
+.list-tools .tool-icon { min-width: 0; width: 40px; padding: 0; }
+.list-tools .tool-icon .icon { font-size: 20px; }
+.list-tools .sort-wrap { display: flex; }
+.list-tools .sort-btn[aria-expanded='true'], .list-tools .mark-all-btn[aria-pressed='true'] { background: var(--light-blue); color: var(--dark-blue); }
+/* I vindue baseret gui: under den blå overskrift med søgefeltet (image 13) */
+.jobs-panel > .list-tools { flex: none; height: 32px; border-bottom: 2px solid var(--dark-blue); }
+.jobs-panel > .list-tools .tool-icon { height: 100%; }
+
+/* ---------------------------------------------------------------- Grupper som mapper (image 14) */
+.group-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 35px;
+    padding: 4px 30px 4px 22px;
+    border-bottom: 1px solid var(--light-gray);
+    background: var(--white);
+    color: var(--dark-gray);
+    font-size: 20px;
+    font-weight: 700;
+    cursor: default;
+    user-select: none;
+}
+.group-row:hover, .group-row:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: 2px solid var(--dark-blue); outline-offset: -2px; }
+.group-fold {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-size: 22px;
+    display: grid;
+    place-items: center;
+}
+.group-fold svg { stroke-width: 2.4; } /* ikonet er også fedt */
+.group-fold:hover { background: var(--hover-blue); }
+.group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.group-count { flex: none; font-size: 14px; font-weight: 600; color: var(--dark-gray); }
+.group-row.drop-into { background: var(--light-blue); color: var(--dark-blue); box-shadow: inset 0 0 0 3px var(--dark-blue); }
+.job-row.in-group { padding-left: 64px; }
+.group-rename { font-weight: 700; }
+
+/* ---------------------------------------------------------------- Felter */
+/* Forklar (de tre prikker) */
+.help-icon {
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: 11px !important;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+    display: inline-block;
+}
+.info-modal { position: relative; padding-right: 56px; }
+.info-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark-gray);
+    font-size: 20px;
+    display: grid;
+    place-items: center;
+}
+.info-close:hover, .info-close:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+.explain-body p { margin: 0 0 12px; color: var(--black); }
+.explain-req { color: var(--red) !important; font-size: 14px; }
+.explain-example { padding: 10px 14px; border-radius: 10px; background: var(--light-gray); }
+.explain-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--dark-gray); }
+.explain-value { font-size: 16px; color: var(--black); overflow-wrap: anywhere; }
+
+/* Datoer: lysegrå ÅÅÅÅ-MM-DD, indtil man trykker i feltet */
+.field .date-input::placeholder { color: var(--mid-gray); }
+.field .date-input:focus::placeholder { color: transparent; }
+
+/* Rullelister uden "fold ud"-pil (Rettigheder) */
+.field .field-box .combo.no-arrow input { padding-right: 52px; cursor: pointer; }
+
+/* Flere indtastninger: tilføj-feltet er ikke gråt, før der er valgt noget, og
+   listen står altid samme sted i forhold til feltet (under boksen, til venstre) */
+.field .field-box .chip-adder input,
+.field .field-box .chip-adder .cat-input { background: transparent; }
+.chips .chip-adder.cat, .chips .chip-adder.combo { position: static; }
+.chips .chip-adder .cat-menu { top: calc(100% + 1px); left: 20px; max-width: calc(100% - 20px); }
+.chips .chip-adder > .combo-list { top: calc(100% + 4px); left: 0; right: 0; margin-top: 0; }
+.chips .chip-adder .cat-ghost { display: none; }
+/* Markeret indtastning: lyseblå – Delete/Backspace fjerner den */
+.chip-value { cursor: pointer; }
+.chip-value:focus, .chip-value:focus-visible { background: var(--light-blue); color: var(--dark-blue); outline: none; }
+
+/* Entiteter: navn og alias i listen – listen går altid nedad */
+.ent-alias { color: var(--dark-gray); font-size: 14px; }
+.ent-alias.hit { color: var(--dark-blue); }
+.ent.up > .combo-list { top: auto; bottom: auto; margin-top: 4px; }
+
+/* Scroll lock: luft mellem felterne, så de flugter */
+.field.aligned { transition: none; }
+
+/* ---------------------------------------------------------------- Værktøj: ikoner i et gitter */
+.tool-panel-grid { max-width: none; width: 100%; }
+.tool-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 18px 12px;
+    width: 100%;
+}
+@container (max-width: 300px) {
+    .tool-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.tool-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.tool-tile-btn {
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 1px solid var(--mid-gray);
+    border-radius: 14px;
+    background: var(--white);
+    color: var(--black);
+    font-size: 30px;
+    display: grid;
+    place-items: center;
+}
+.tool-tile-btn:hover:not(:disabled) { background: var(--light-blue); border-color: var(--dark-blue); color: var(--dark-blue); }
+.tool-tile-btn.on { background: var(--dark-blue); border-color: var(--dark-blue); color: var(--white); }
+.tool-tile-btn:disabled { color: var(--mid-gray); cursor: default; }
+.tool-tile-label { display: inline-flex; align-items: center; gap: 4px; color: var(--dark-gray); font-size: 14px; line-height: 1.3; }
+.help-btn {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border: 1px solid var(--mid-gray);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--dark-gray);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+    vertical-align: middle;
+    cursor: pointer;
+}
+.help-btn:hover, .help-btn:focus-visible { border-color: var(--dark-blue); color: var(--dark-blue); background: var(--light-blue); outline: none; }
+.tool-panel-grid .copy-status { margin-top: 6px; }
+
+/* ---------------------------------------------------------------- Billede i eget vindue */
+.image-win { flex: 1; min-height: 0; display: flex; background: var(--light-gray); }
+.image-win .viewer-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: auto; padding: 8px; }
+.image-win .viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.image-win .viewer-stage.zoomed { place-items: start; }
+.image-win .viewer-stage.zoomed .viewer-img { max-width: none; max-height: none; }
+.workspace.windowed:not(.multi) .float-image .float-close { display: grid; }

@@ -1,9 +1,9 @@
-// Datofelt: ét felt hvor man skriver "dag-måned-år" (dd-mm-åååå), jf. SPEC.md.
+// Datofelt: ét felt hvor man skriver ÅÅÅÅ-MM-DD, jf. SPEC.md.
 // Som Datering på aarhusarkivet.dk må datoen ligge mellem år 1200 og i dag, og
 // man kan nøjes med år (åååå) eller måned og år (mm-åååå).
 //
 // Værdien gemmes internt som ÅÅÅÅ, ÅÅÅÅ-MM eller ÅÅÅÅ-MM-DD (så den kan sorteres),
-// men vises og skrives som dag-måned-år.
+// og vises og skrives sådan (dd-mm-åååå accepteres også, når man skriver).
 
 import { h } from './util.js';
 
@@ -16,6 +16,8 @@ export function parseDisplayDate(text) {
     if (!s) return '';
     let m;
     if ((m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/))) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    // 8 cifre: ÅÅÅÅMMDD (det nye format) – ellers DDMMÅÅÅÅ
+    if ((m = s.match(/^(\d{4})(\d{2})(\d{2})$/)) && Number(m[1]) >= MIN_YEAR && Number(m[2]) >= 1 && Number(m[2]) <= 12) return `${m[1]}-${m[2]}-${m[3]}`;
     if ((m = s.match(/^(\d{2})(\d{2})(\d{4})$/))) return `${m[3]}-${m[2]}-${m[1]}`;
     if ((m = s.match(/^(\d{1,2})-(\d{4})$/))) return `${m[2]}-${pad(m[1])}`;
     if ((m = s.match(/^(\d{4})$/))) return m[1];
@@ -23,20 +25,16 @@ export function parseDisplayDate(text) {
     return null;
 }
 
-/** "1965-12-31" -> "31-12-1965", "1965-12" -> "12-1965", "1965" -> "1965". Andet vises uændret. */
+/** Datoer vises som ÅÅÅÅ-MM-DD (SPEC.md) – samme som det gemte format. */
 export function formatDisplayDate(iso) {
-    const s = String(iso ?? '');
-    let m;
-    if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) return `${m[3]}-${m[2]}-${m[1]}`;
-    if ((m = s.match(/^(\d{4})-(\d{2})$/))) return `${m[2]}-${m[1]}`;
-    return s;
+    return String(iso ?? '');
 }
 
 /** Fejltekst for en (intern) dato, eller '' hvis den er gyldig eller tom. */
 export function validateDate(iso) {
     if (!iso) return '';
     const m = String(iso).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
-    if (!m) return 'Skriv datoen som dag-måned-år, fx 31-12-1965.';
+    if (!m) return 'Skriv datoen som ÅÅÅÅ-MM-DD, fx 1965-12-31.';
     const now = new Date();
     const year = Number(m[1]);
     if (year < MIN_YEAR || year > now.getFullYear()) return `Året skal ligge mellem ${MIN_YEAR} og ${now.getFullYear()}.`;
@@ -80,7 +78,7 @@ export function startAfterEnd(start, end) {
  * Returnerer feltet. id sættes på tekstfeltet (så labelen peger på det).
  */
 export function dateField(hidden, { id, mixed = false, required = false } = {}) {
-    const PH = 'dd-mm-åååå';
+    const PH = 'ÅÅÅÅ-MM-DD';
     const input = h('input', {
         type: 'text',
         class: 'date-input',
@@ -88,16 +86,16 @@ export function dateField(hidden, { id, mixed = false, required = false } = {}) 
         autocomplete: 'off',
         spellcheck: 'false',
         placeholder: PH,
-        'aria-label': 'Dato (dag-måned-år)',
+        'aria-label': 'Dato (ÅÅÅÅ-MM-DD)',
     });
     if (id) input.id = id;
     if (required) input.setAttribute('aria-required', 'true');
     const msg = h('div', { class: 'date-msg', role: 'alert' });
-    const box = h('div', { class: 'date-form', title: `Skriv dag-måned-år. Datoen skal være mellem ${MIN_YEAR} og den aktuelle dato.` }, input, hidden, msg);
+    const box = h('div', { class: 'date-form', title: `Skriv ÅÅÅÅ-MM-DD. Datoen skal være mellem ${MIN_YEAR} og den aktuelle dato.` }, input, hidden, msg);
 
     function check(showFormatError) {
         const iso = parseDisplayDate(input.value);
-        const err = iso === null ? (showFormatError ? 'Skriv datoen som dag-måned-år, fx 31-12-1965.' : '') : validateDate(iso);
+        const err = iso === null ? (showFormatError ? 'Skriv datoen som ÅÅÅÅ-MM-DD, fx 1965-12-31.' : '') : validateDate(iso);
         box.classList.toggle('invalid', !!err);
         input.setAttribute('aria-invalid', String(!!err));
         msg.textContent = err;
@@ -112,7 +110,7 @@ export function dateField(hidden, { id, mixed = false, required = false } = {}) 
     };
 
     // Fejlhåndtering (SPEC.md): kun tal kan skrives – bogstaver og specialtegn har
-    // ingen effekt. Bindestregen er datoens skilletegn (dd-mm-åååå) og må gerne skrives.
+    // ingen effekt. Bindestregen er datoens skilletegn (ÅÅÅÅ-MM-DD) og må gerne skrives.
     const ALLOWED = /^[0-9-]*$/;
     input.addEventListener('beforeinput', e => {
         if (!e.inputType.startsWith('insert') || e.data == null) return;
@@ -149,7 +147,7 @@ export function dateField(hidden, { id, mixed = false, required = false } = {}) 
     });
     input.addEventListener('blur', () => {
         const iso = check(true);
-        if (iso) input.value = formatDisplayDate(iso); // fx "1.3.1965" -> "01-03-1965"
+        if (iso) input.value = formatDisplayDate(iso); // fx "1965-3-1" -> "1965-03-01"
     });
 
     box.dateRender(mixed);

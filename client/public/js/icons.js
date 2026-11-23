@@ -42,6 +42,10 @@ export const icons = {
     // Skabelon (et skema-layout): gem skabelon / tilføj skabelon
     template: s('<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 8.5h17M9.5 8.5v12"/>'),
     templateSave: s('<path d="M13 20.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h14A1.5 1.5 0 0 1 20.5 5v7"/><path d="M3.5 8.5h17M9.5 8.5v12"/><path d="M18 15v6M15 18h6"/>'),
+    // Markér / fjern markering af alle (image 12): to kasser med flueben
+    checkAll: s('<path d="M7 3.5h12A1.5 1.5 0 0 1 20.5 5v12"/><rect x="3.5" y="7" width="13.5" height="13.5" rx="1.5"/><path d="M6.8 13.8l2.7 2.7 4.8-5.4"/>'),
+    // Mappe (gruppe, image 14)
+    folder: s('<path d="M3.5 18.5V6A1.5 1.5 0 0 1 5 4.5h4.2l2 2.2H19A1.5 1.5 0 0 1 20.5 8.2v1.3"/><path d="M3.5 18.5l2.6-8.2a1.5 1.5 0 0 1 1.4-1h13.7a.8.8 0 0 1 .8 1l-2.4 7.9a1.5 1.5 0 0 1-1.4 1.1H3.5z"/>'),
     pencil: s('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
     trash: s('<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>'),
     group: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>'),

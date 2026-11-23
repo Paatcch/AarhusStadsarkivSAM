@@ -44,7 +44,7 @@ export function renderOpretPage(root, { user, navigate }) {
             : h('input', { id, class: 'settings-input', type: key === 'email' ? 'email' : key === 'telefon' ? 'tel' : 'text' });
         if (key === 'registreringsdato') {
             input.value = formatDisplayDate(values.registreringsdato);
-            input.placeholder = 'dd-mm-åååå';
+            input.placeholder = 'ÅÅÅÅ-MM-DD';
         }
         if (required) input.setAttribute('aria-required', 'true');
         input.addEventListener('input', () => {
@@ -101,7 +101,7 @@ export function renderOpretPage(root, { user, navigate }) {
         if (createJob.checked && !jobName.value.trim()) errors.push('Jobnavn skal udfyldes, når der oprettes et registreringsjob.');
         const iso = parseDisplayDate(data.registreringsdato);
         if (data.registreringsdato) {
-            const err = iso == null ? 'Skriv datoen som dag-måned-år.' : validateDate(iso);
+            const err = iso == null ? 'Skriv datoen som ÅÅÅÅ-MM-DD.' : validateDate(iso);
             if (err) errors.push(`Registreringsdato: ${err}`);
             else data.registreringsdato = iso;
         }

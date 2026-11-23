@@ -1,5 +1,17 @@
 // Små DOM-hjælpere.
 
+// replaceChildren/append/prepend laver null og false om til teksten "null"/"false".
+// Betingede elementer (x ? h(...) : null) må aldrig vises som "null" (SPEC.md) –
+// derfor springes null, undefined og false over overalt.
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+    for (const name of ['replaceChildren', 'append', 'prepend']) {
+        const orig = proto[name];
+        proto[name] = function (...nodes) {
+            return orig.apply(this, nodes.filter(n => n != null && n !== false));
+        };
+    }
+}
+
 const PROPS = new Set(['value', 'checked', 'disabled', 'readOnly', 'rows']);
 
 export function h(tag, props = {}, ...children) {
@@ -39,8 +51,14 @@ export function onOutsideClick(elements, cb) {
     const handler = e => {
         if (!elements.some(el => el && el.contains(e.target))) cb();
     };
-    setTimeout(() => document.addEventListener('mousedown', handler));
-    return () => document.removeEventListener('mousedown', handler);
+    // Lukkes popoveren før lytteren er sat på (fx Esc lige efter klik), må den ikke sættes på bagefter
+    let removed = false;
+    const t = setTimeout(() => !removed && document.addEventListener('mousedown', handler));
+    return () => {
+        removed = true;
+        clearTimeout(t);
+        document.removeEventListener('mousedown', handler);
+    };
 }
 
 /**

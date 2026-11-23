@@ -50,7 +50,7 @@ export function fuzzyScore(query, text) {
  * men kun de præcise valgmuligheder kan gemmes. Skrives der noget andet, sættes
  * feltet tilbage til den gemte værdi, når man forlader det.
  */
-export function combobox(input, options, { label, hidden = null, placeholder = '' } = {}) {
+export function combobox(input, options, { label, hidden = null, placeholder = '', arrow = true } = {}) {
     const id = `combo-${++uid}`;
     const list = h('ul', { class: 'combo-list', id, role: 'listbox', hidden: true, 'aria-label': label || 'Valgmuligheder' });
     const toggle = h('button', {
@@ -61,7 +61,8 @@ export function combobox(input, options, { label, hidden = null, placeholder = '
         html: icons.chevronDown,
     });
     const msg = h('div', { class: 'pick-msg', role: 'alert' });
-    const wrap = h('div', { class: 'combo' }, input, toggle, list, hidden, msg);
+    // Uden "fold ud"-pil: listen åbnes ved at klikke i feltet og lukkes ved at vælge eller klikke udenfor
+    const wrap = h('div', { class: 'combo' + (arrow ? '' : ' no-arrow') }, input, arrow ? toggle : null, list, hidden, msg);
 
     // ---------------------------------------------------------------- Streng værdi
     const exact = text => options.find(o => fold(o) === fold(text.trim()));
