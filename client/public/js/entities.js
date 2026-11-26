@@ -131,10 +131,32 @@ export async function syncEntities() {
 }
 syncEntities();
 
+// Den entitet brugeren senest har oprettet – den står øverst, når man klikker i et entitetsfelt
+const LAST_KEY = 'stads-prototype:senest-oprettede-entitet';
+export function lastCreatedEntity() {
+    try {
+        return JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+    } catch {
+        return null;
+    }
+}
+function rememberCreated(e) {
+    try {
+        localStorage.setItem(LAST_KEY, JSON.stringify({ type: e.type, name: e.name }));
+    } catch {
+        /* ingen lagerplads */
+    }
+}
+
 /**
  * Opretter en entitet. Returnerer { entity } eller { error }.
  */
-export async function createEntity({ type, name, aliases = [], user }) {
+export async function createEntity(args) {
+    const res = await createEntityInner(args);
+    if (res.entity) rememberCreated(res.entity);
+    return res;
+}
+async function createEntityInner({ type, name, aliases = [], user }) {
     const existing = allEntities().find(e => e.type === type && fold(e.name) === fold(name));
     if (existing) return { error: `Der findes allerede ${INDEFINITE[type]} med navnet “${existing.name}”.` };
     const entity = { type, name, aliases, createdBy: user?.id || '', created: new Date().toISOString().slice(0, 10) };

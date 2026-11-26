@@ -91,10 +91,27 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         ]);
     let savedSig = regSig(original);
     let savedJobSigs = new Map(original.jobs.map(j => [j.id, jobSig(j)]));
+    // Felternes værdier ved sidste gem – felter med ugemte ændringer får en lille rød prik (image 15)
+    const fieldSig = val => JSON.stringify(val == null || (Array.isArray(val) && !val.length) ? '' : val);
+    const snapFields = jobs => new Map(jobs.map(j => [j.id, new Map(Object.entries(j.fields || {}).map(([k, val]) => [k, fieldSig(val)]))]));
+    let savedFields = snapFields(original.jobs);
+    function isUnsaved(v, f) {
+        if (f.auto) return false;
+        return v.jobs().some(j => {
+            const saved = savedFields.get(j.id);
+            const now = fieldSig(j.fields[f.key]);
+            if (!saved) return now !== fieldSig('');
+            return (saved.get(f.key) ?? fieldSig('')) !== now;
+        });
+    }
+    function updateUnsavedDots() {
+        for (const v of views) for (const ref of v.fieldRefs.values()) ref.wrap.classList.toggle('unsaved', isUnsaved(v, ref.f));
+    }
     let dirtyRaf = 0;
     const computeDirty = () => {
         cancelAnimationFrame(dirtyRaf);
         dirtyRaf = 0;
+        updateUnsavedDots();
         dirty = regSig(reg) !== savedSig;
         saveBtn.classList.toggle('dirty', dirty);
         saveBtn.title = dirty ? 'Gem registreringen (Ctrl+S) – der er ændringer, som ikke er gemt' : 'Gem registreringen (Ctrl+S) – alt er gemt';
@@ -126,7 +143,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     saveBtn.classList.add('save-btn');
     const undoBtn = toolBtn(icons.undo, 'Fortryd (Ctrl+Z)', () => undoField());
     const redoBtn = toolBtn(icons.redo, 'Gentag (Ctrl+Y)', () => redoField());
-    const winBtn = toolBtn(icons.window, 'Åben vindue baseret gui', () => setWindowed(!ui.windowed));
+    const winBtn = toolBtn(icons.window, 'Åben vindue baseret view', () => setWindowed(!ui.windowed));
     winBtn.classList.add('win-toggle');
     undoBtn.classList.add('hist-undo');
     redoBtn.classList.add('hist-redo');
@@ -245,8 +262,10 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         else applyField(e, 'before');
         fieldHist.redo.push(e);
         updateHistoryButtons();
-        if (e.list) toast(`Fortrudt: ${e.label}`);
-        else flashField(e.key ?? e.changes[0]?.key);
+        if (e.list) {
+            flashListChange(e, 'before');
+            toast(`Fortrudt: ${e.label}`);
+        } else flashField(e.key ?? e.changes[0]?.key);
     }
     function redoField() {
         const e = fieldHist.redo.pop();
@@ -256,9 +275,108 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         else applyField(e, 'after');
         fieldHist.undo.push(e);
         updateHistoryButtons();
-        if (e.list) toast(`Gentaget: ${e.label}`);
-        else flashField(e.key ?? e.changes[0]?.key);
+        if (e.list) {
+            flashListChange(e, 'after');
+            toast(`Gentaget: ${e.label}`);
+        } else flashField(e.key ?? e.changes[0]?.key);
     }
+    // De registreringer der faktisk er flyttet (ikke dem der bare er rykket en plads):
+    // alt uden for den længste del, der står i samme indbyrdes rækkefølge før og efter.
+    function movedIds(before, after) {
+        const pos = new Map(before.map((id, i) => [id, i]));
+        const seq = after.filter(id => pos.has(id));
+        const tails = [];
+        const prev = new Array(seq.length);
+        const tailIdx = [];
+        seq.forEach((id, i) => {
+            const v = pos.get(id);
+            let lo = 0;
+            let hi = tails.length;
+            while (lo < hi) {
+                const m = (lo + hi) >> 1;
+                if (tails[m] < v) lo = m + 1;
+                else hi = m;
+            }
+            tails[lo] = v;
+            tailIdx[lo] = i;
+            prev[i] = lo ? tailIdx[lo - 1] : -1;
+        });
+        const keep = new Set();
+        for (let i = tailIdx[tails.length - 1] ?? -1; i >= 0; i = prev[i]) keep.add(seq[i]);
+        return seq.filter(id => !keep.has(id));
+    }
+    // Ændringer i registreringsvinduet: de berørte rækker rulles frem og blinker kort rødt
+    function flashListChange(e, target) {
+        const { before: b, after: a } = e;
+        const jobIds = new Set();
+        const groupIds = new Set();
+        if (e.kind === 'order') {
+            movedIds(b.order, a.order).forEach(id => jobIds.add(id));
+        } else if (e.kind === 'rename') {
+            const old = new Map(b.names);
+            for (const [id, name] of a.names) if (old.get(id) !== name) jobIds.add(id);
+        } else {
+            const sig = j => JSON.stringify([j.name, j.fields]);
+            const bj = new Map(b.jobs.map(j => [j.id, sig(j)]));
+            const aj = new Map(a.jobs.map(j => [j.id, sig(j)]));
+            for (const id of new Set([...bj.keys(), ...aj.keys()])) if (bj.get(id) !== aj.get(id)) jobIds.add(id);
+            // Rækkefølgen (fx en registrering trukket til en ny plads)
+            movedIds(b.jobs.map(j => j.id), a.jobs.map(j => j.id)).forEach(id => jobIds.add(id));
+            const bg = new Map(b.groups.map(g => [g.id, g]));
+            const ag = new Map(a.groups.map(g => [g.id, g]));
+            for (const id of new Set([...bg.keys(), ...ag.keys()])) {
+                const x = bg.get(id);
+                const y = ag.get(id);
+                if (!x || !y || x.name !== y.name) groupIds.add(id);
+                const xs = new Set(x?.jobIds || []);
+                const ys = new Set(y?.jobIds || []);
+                for (const j of new Set([...xs, ...ys])) if (xs.has(j) !== ys.has(j)) jobIds.add(j);
+            }
+        }
+        // Forsvinder en registrering eller gruppe (fx fortryd af "ny gruppe"), er der ingen
+        // række at farve – så får hele registreringsvinduet kort en rød kant i stedet.
+        if (e.kind === 'jobs') {
+            const from = target === 'before' ? a : b;
+            const to = target === 'before' ? b : a;
+            const ids = x => new Set([...x.jobs.map(j => `j${j.id}`), ...x.groups.map(g => `g${g.id}`)]);
+            const left = ids(to);
+            if ([...ids(from)].some(id => !left.has(id))) {
+                const box = jobList.closest('.jobs-panel') || jobList;
+                box.classList.remove('undo-flash-panel');
+                void box.offsetWidth;
+                box.classList.add('undo-flash-panel');
+                setTimeout(() => box.classList.remove('undo-flash-panel'), 1000);
+            }
+        }
+        const rows = [
+            ...[...jobIds].map(id => jobList.querySelector(`.job-row[data-id="${id}"]`)),
+            ...[...groupIds].map(id => jobList.querySelector(`.group-row[data-group="${id}"]`)),
+        ].filter(Boolean);
+        if (!rows.length) return;
+        rows.sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+        rows[0].scrollIntoView({ block: 'nearest' });
+        const now = performance.now();
+        for (const id of jobIds) rowFlash.set(`j${id}`, now);
+        for (const id of groupIds) rowFlash.set(`g${id}`, now);
+        for (const r of rows) {
+            r.style.animationDelay = '';
+            r.classList.remove('undo-flash');
+            void r.offsetWidth;
+            r.classList.add('undo-flash');
+        }
+        setTimeout(() => {
+            for (const [k, t] of rowFlash) if (t === now) rowFlash.delete(k);
+            jobList.querySelectorAll('.undo-flash').forEach(r => {
+                r.classList.remove('undo-flash');
+                r.style.animationDelay = '';
+            });
+        }, FLASH_MS);
+    }
+    // Rækker der blinker, huskes – tegnes listen om imens, fortsætter blinket
+    const FLASH_MS = 1000;
+    const rowFlash = new Map(); // 'j<id>' / 'g<id>' -> starttid
+    const flashing = key => rowFlash.has(key) && performance.now() - rowFlash.get(key) < FLASH_MS;
+    const flashDelay = key => (flashing(key) ? `animation-delay: -${Math.round(performance.now() - rowFlash.get(key))}ms` : null);
 
     // Ændringer i registreringsvinduet: et øjebliksbillede før og efter.
     //   kind 'order'  -> kun rækkefølgen
@@ -344,8 +462,11 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         if (r.top < headerBottom + 4 || r.bottom > pane.bottom) {
             v.pane.scrollTo({ top: v.pane.scrollTop + (r.top - headerBottom) - 8, behavior: 'smooth' });
         }
-        ref.wrap.classList.add('flash');
-        setTimeout(() => ref.wrap.classList.remove('flash'), 900);
+        // Feltet blinker kort rødt, så man ser, hvor ændringen skete
+        ref.wrap.classList.remove('undo-flash');
+        void ref.wrap.offsetWidth;
+        ref.wrap.classList.add('undo-flash');
+        setTimeout(() => ref.wrap.classList.remove('undo-flash'), 1000);
     }
 
     // Rækkefølge (flyt eller sortér)
@@ -1311,52 +1432,47 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                     isFilled(v, f.key) && 'filled',
                     f.hidden && 'was-hidden',
                     f.multiline && 'multiline',
-                    copy.keys.has(f.key) && 'copy-pick',
+                    v === copy.view && copy.keys.has(f.key) && 'copy-pick',
+                    isUnsaved(v, f) && 'unsaved',
                 ]
                     .filter(Boolean)
                     .join(' '),
                 'data-key': f.key,
             },
-            h('label', { for: id }, f.label, f.hidden ? h('span', { class: 'hidden-note' }, ' (skjult)') : null),
+            h(
+                'label',
+                { for: id },
+                f.label,
+                f.hidden ? h('span', { class: 'hidden-note' }, ' (skjult)') : null,
+                h('span', { class: 'unsaved-dot', title: 'Feltet har ændringer, som ikke er gemt' }, h('span', { class: 'sr-only' }, ' (ikke gemt)')),
+            ),
             h('div', { class: 'field-box' }, control, clips, dots),
         );
 
-        // Tooltip: holdes musen over feltet i 2 sekunder, vises en mørkegrå boks under
-        // feltet med en kort beskrivelse. Den forsvinder, når musen fjernes.
-        if (f.help) {
-            const tip = h('div', { class: 'field-tip', role: 'tooltip', id: `${id}-tip` }, f.help);
-            let tipTimer = 0;
-            const hideTip = () => {
-                clearTimeout(tipTimer);
-                tip.remove();
-                visibleInput?.removeAttribute('aria-describedby');
-            };
-            wrap.addEventListener('pointerenter', e => {
-                if (e.pointerType === 'touch') return;
-                clearTimeout(tipTimer);
-                tipTimer = setTimeout(() => {
-                    if (!wrap.isConnected) return;
-                    wrap.append(tip);
-                    visibleInput?.setAttribute('aria-describedby', `${id}-tip`);
-                }, 2000);
-            });
-            wrap.addEventListener('pointerleave', hideTip);
-        }
+        // Ingen tooltip når musen holdes over feltet (SPEC.md) – forklaringen findes under de tre prikker › Forklar.
 
-        // Kopiér felter: i kopi-tilstand (Værktøj) eller med Ctrl nede vælges feltet i stedet for at redigere det
+        // Kopiér felter: i kopi-tilstand – eller mens Ctrl holdes nede – vælges feltet i
+        // stedet for at redigere det. Man kan ikke skrive i feltet, og dropdowns åbnes ikke.
+        const copyPick = e => {
+            if (!(copy.mode || e.ctrlKey || e.metaKey) || e.target.closest('.field-dots, .field-clip')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.type !== 'pointerdown' || e.button !== 0) return;
+            if (f.auto) return toast('Felter der udfyldes af systemet, kan ikke kopieres');
+            toggleCopyField(v, f);
+        };
+        for (const t of ['pointerdown', 'mousedown', 'click', 'dblclick']) wrap.addEventListener(t, copyPick, true);
         wrap.addEventListener(
-            'pointerdown',
+            'keydown',
             e => {
-                if (e.button !== 0 || e.target.closest('.field-dots, .field-clip')) return;
-                if (!copy.mode && !(e.ctrlKey || e.metaKey)) return;
-                if (f.auto) return toast('Felter der udfyldes af systemet, kan ikke kopieres');
+                if (!copy.mode || e.target.closest('.field-dots') || e.key === 'Tab' || e.key === 'Escape' || e.ctrlKey || e.metaKey) return;
                 e.preventDefault();
                 e.stopPropagation();
-                toggleCopyField(v, f);
+                if (e.key === ' ' || e.key === 'Enter') toggleCopyField(v, f);
             },
             true,
         );
-        wrap.addEventListener('click', e => (copy.mode || e.ctrlKey || e.metaKey) && !e.target.closest('.field-dots, .field-clip') && e.preventDefault(), true);
+        wrap.addEventListener('beforeinput', e => copy.mode && e.preventDefault(), true);
 
         input.addEventListener('input', () => {
             v.lastEdit = Date.now();
@@ -1371,6 +1487,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 ids.add(j.id);
             }
             recordField(f, jobs.map(j => j.id), before, input.value);
+            if (f.entity && !f.multi) noteEntity(input.value);
             if (wrap.classList.contains('mixed')) {
                 wrap.classList.remove('mixed');
                 input.placeholder = f.placeholder || '';
@@ -1393,7 +1510,13 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         return wrap;
     }
 
-    // Entiteter der allerede er brugt i registreringen (de foreslås først)
+    // Entiteter der allerede er brugt i registreringen (de foreslås først) – den
+    // senest tilføjede entitet står først. reg.recentEntities: navne, nyeste først.
+    function noteEntity(name) {
+        if (!name) return;
+        const n = norm(name);
+        reg.recentEntities = [name, ...(reg.recentEntities || []).filter(x => norm(x) !== n)].slice(0, 200);
+    }
     function usedEntities(f) {
         const types = new Set(f.entity || []);
         const keys = templateSections()
@@ -1402,7 +1525,10 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             .map(x => x.key);
         const out = new Set();
         for (const j of reg.jobs) for (const k of keys) splitMulti(j.fields[k]).forEach(n => out.add(n));
-        return [...out];
+        const inUse = new Map([...out].map(n => [norm(n), n]));
+        const recent = (reg.recentEntities || []).filter(n => inUse.has(norm(n)));
+        const seen = new Set(recent.map(norm));
+        return [...recent, ...[...out].filter(n => !seen.has(norm(n)))];
     }
 
     // Tilføj / fjern en indtastning i et felt med flere indtastninger. Med flere
@@ -1425,6 +1551,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             changedJobs.add(j.id);
         }
         pushHistory({ changes: [{ key: f.key, ids: jobs.map(j => j.id), before, afterMap }], t: now });
+        if (f.entity && op.add) noteEntity(op.add);
         v.lastEdit = now;
         setDirty();
         for (const o of views) refreshField(o, f.key, { force: true });
@@ -1833,7 +1960,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const li = h(
             'li',
             {
-                class: 'job-row' + (group ? ' in-group' : '') + (active.selected.has(job.id) ? ' selected' : '') + (hasNote(reg, job) ? ' has-note' : ''),
+                class: 'job-row' + (group ? ' in-group' : '') + (active.selected.has(job.id) ? ' selected' : '') + (hasNote(reg, job) ? ' has-note' : '') + (flashing(`j${job.id}`) ? ' undo-flash' : ''),
+                style: flashDelay(`j${job.id}`),
                 role: 'option',
                 tabindex: '0',
                 'data-id': job.id,
@@ -2252,7 +2380,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             const min = text + 8 + border; // mindst 4 px luft på hver side af teksten
             tab.style.flexBasis = `${text + 20 + border}px`;
             tab.style.minWidth = `${min}px`;
-            if (!full && used + min <= avail + 0.5) used += min;
+            // Hjælp ligger altid i burgermenuen (image 5) – også når der er plads til fanen
+            if (!full && (tab.dataset.tool !== 'Hjælp' || tabs.length === 1) && used + min <= avail + 0.5) used += min;
             else {
                 full = true;
                 tab.hidden = true;
@@ -2544,7 +2673,8 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         const li = h(
             'li',
             {
-                class: 'group-row' + (collapsed ? ' collapsed' : ''),
+                class: 'group-row' + (collapsed ? ' collapsed' : '') + (flashing(`g${g.id}`) ? ' undo-flash' : ''),
+                style: flashDelay(`g${g.id}`),
                 'data-group': g.id,
                 tabindex: '0',
                 role: 'option',
@@ -2635,8 +2765,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         active.selected = new Set(ids);
         active.anchor = ids[0];
         onSelectionChanged();
-        if (copy.keys.size) pasteCopied();
-        else toast(`${ids.length} ${ids.length === 1 ? 'registrering' : 'registreringer'} i “${g.name}” er markeret`);
+        toast(`${ids.length} ${ids.length === 1 ? 'registrering' : 'registreringer'} i “${g.name}” er markeret`);
     }
     function deleteGroup(g) {
         recordList('jobs', `slet gruppen “${g.name}”`, () => {
@@ -2663,42 +2792,78 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     }
 
     // ------------------------------------------------------------ Kopiér felter (Værktøj)
-    // Tryk på værktøjet -> klik på de felter der skal kopieres (blå kant) -> markér
-    // registreringerne i registreringsvinduet -> tryk igen for at indsætte.
-    // Eller: hold Ctrl og klik på felterne, slip Ctrl, markér registreringerne og tryk Ctrl+V.
-    const copy = { mode: false, keys: new Map() }; // key -> kopieret værdi
+    // Tryk på værktøjet ("Kopiér felter" bliver blåt og hedder "Annuller", og en
+    // vejledning vises under værktøjerne) -> klik på felterne (blå kant; man kan
+    // hverken skrive i dem eller åbne dropdowns) -> Ctrl+C -> markér registreringer
+    // i registreringsvinduet -> Ctrl+V. Det kopierede gemmes, så Ctrl+V kan bruges
+    // på flere registreringer. Klik væk fra felterne fjerner markeringen af felterne.
+    const copy = { mode: false, keys: new Set(), view: null, clip: null }; // clip: key -> kopieret værdi
+    let stepsObserver = null;
+    cleanups.push(() => stepsObserver?.disconnect());
 
     function setCopyMode(on) {
         copy.mode = on;
         document.body.classList.toggle('copy-mode', on);
+        if (on && document.activeElement?.closest?.('.skema-pane .field')) document.activeElement.blur();
         refreshTool('Værktøj');
     }
     function markCopyFields() {
-        for (const v of views) for (const [key, ref] of v.fieldRefs) ref.wrap.classList.toggle('copy-pick', copy.keys.has(key));
+        for (const v of views) for (const [key, ref] of v.fieldRefs) ref.wrap.classList.toggle('copy-pick', v === copy.view && copy.keys.has(key));
+    }
+    function unmarkCopyFields() {
+        if (!copy.keys.size) return;
+        copy.keys.clear();
+        markCopyFields();
     }
     function clearCopy() {
         copy.keys.clear();
+        copy.clip = null;
+        copy.view = null;
         markCopyFields();
         if (copy.mode) setCopyMode(false);
         else refreshTool('Værktøj');
-        refreshTool('Grupper');
     }
     function toggleCopyField(v, f) {
+        if (copy.view !== v) copy.keys.clear();
+        copy.view = v;
         if (copy.keys.has(f.key)) copy.keys.delete(f.key);
-        else {
-            const { value, mixed } = valueFor(v, f.key);
-            if (mixed) return toast(`“${f.label}” har forskellige værdier i de markerede registreringer og kan ikke kopieres`);
-            copy.keys.set(f.key, value);
-        }
-        activate(v);
+        else copy.keys.add(f.key);
+        if (v !== active) activate(v);
         markCopyFields();
+    }
+    // Ctrl+C: de markerede felters værdier gemmes (også i udklipsholderen som tekst)
+    function copyMarked() {
+        const v = copy.view;
+        if (!copy.keys.size || !v) {
+            toast('Markér først de felter, der skal kopieres');
+            return;
+        }
+        const clip = new Map();
+        const skipped = [];
+        for (const key of copy.keys) {
+            const { value, mixed } = valueFor(v, key);
+            if (mixed) skipped.push(fieldDef(key).label);
+            else clip.set(key, value);
+        }
+        if (!clip.size) {
+            toast(`${skipped.join(', ')} har forskellige værdier i de markerede registreringer og kan ikke kopieres`);
+            return;
+        }
+        copy.clip = clip;
+        const plain = val => (Array.isArray(val) ? val.join(', ') : val ?? '');
+        const text = clip.size === 1 ? plain([...clip.values()][0]) : [...clip].map(([k, val]) => `${fieldDef(k).label}: ${plain(val)}`).join('\n');
+        navigator.clipboard?.writeText(text).catch(() => {});
+        const n = clip.size;
+        toast(
+            `${n} ${n === 1 ? 'felt' : 'felter'} kopieret – markér registreringerne og tryk Ctrl+V` +
+                (skipped.length ? ` (${skipped.join(', ')} har forskellige værdier og blev ikke kopieret)` : ''),
+        );
         refreshTool('Værktøj');
-        refreshTool('Grupper');
     }
     function pasteCopied() {
         const targets = active.jobs();
-        if (!copy.keys.size) {
-            toast('Vælg først de felter, der skal kopieres');
+        if (!copy.clip?.size) {
+            toast('Markér først felterne og kopiér dem med Ctrl+C');
             return false;
         }
         if (!targets.length) {
@@ -2707,23 +2872,22 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         }
         const now = Date.now();
         const changes = [];
-        for (const [key, value] of copy.keys) {
+        for (const [key, value] of copy.clip) {
             const before = new Map(targets.map(j => [j.id, j.fields[key] ?? '']));
             for (const j of targets) {
-                j.fields[key] = value;
+                j.fields[key] = structuredClone(value);
                 j.modifiedAt = now;
                 changedJobs.add(j.id);
             }
             changes.push({ key, ids: targets.map(j => j.id), before, after: value });
         }
         pushHistory({ changes, t: now });
-        for (const v of views) for (const key of copy.keys.keys()) refreshField(v, key, { force: true });
+        for (const v of views) for (const key of copy.clip.keys()) refreshField(v, key, { force: true });
         for (const v of views) updateDateOrderMarks(v);
         setDirty();
         active.lastEdit = now;
-        const n = copy.keys.size;
+        const n = copy.clip.size;
         toast(`${n} ${n === 1 ? 'felt' : 'felter'} indsat i ${targets.length} ${targets.length === 1 ? 'registrering' : 'registreringer'}`);
-        clearCopy();
         return true;
     }
 
@@ -2792,22 +2956,19 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             toolTile({
                 cls: 'copy-btn',
                 icon: icons.copy,
-                label: copy.mode ? (copy.keys.size ? 'Indsæt felter' : 'Annuller') : 'Kopiér felter',
-                title: copy.mode ? (copy.keys.size ? 'Indsæt de valgte felter i de markerede registreringer' : 'Annuller kopiering') : 'Kopiér felter til andre registreringer',
+                label: copy.mode ? 'Annuller' : 'Kopiér felter',
+                title: copy.mode ? 'Annuller kopiering' : 'Kopiér felter til andre registreringer',
                 on: copy.mode,
                 onclick: () => {
-                    if (!copy.mode) {
-                        copy.keys.clear();
-                        markCopyFields();
-                        return setCopyMode(true);
-                    }
-                    if (!copy.keys.size) return clearCopy();
-                    pasteCopied();
+                    if (copy.mode) return clearCopy();
+                    clearCopy();
+                    setCopyMode(true);
                 },
                 help: [
-                    'Tryk på værktøjet, og klik på de felter i skemaet, der skal kopieres – de får en blå kant.',
-                    'Markér derefter de registreringer i registreringsvinduet, felterne skal ind i, og tryk på værktøjet igen for at indsætte.',
-                    'Genvej: Hold Ctrl nede og klik på felterne, slip Ctrl, markér registreringerne og tryk Ctrl+V. Esc annullerer.',
+                    'Tryk på “Kopiér felter”, og klik på de felter i skemaet, der skal kopieres – de får en blå kant. Imens kan du ikke skrive i felterne.',
+                    'Tryk Ctrl+C for at kopiere felterne. Markér derefter de registreringer i registreringsvinduet, felterne skal ind i, og tryk Ctrl+V.',
+                    'Det kopierede huskes, så du kan markere andre registreringer og trykke Ctrl+V igen. Klikker du væk fra felterne, fjernes markeringen af felterne. Tryk “Annuller” eller Esc for at stoppe.',
+                    'Genvej: Hold Ctrl nede og klik på felterne – så markeres de på samme måde uden at trykke på værktøjet. Tryk Ctrl+C, markér registreringerne og tryk Ctrl+V.',
                 ],
             }),
             toolTile({
@@ -2834,21 +2995,49 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
                 ],
             }),
         );
-        const status = copy.mode
+        // Vejledning (image 16): markér felter -> markér registreringer. Lodret, når menuen er smal.
+        const steps = copy.mode
             ? h(
-                  'p',
-                  { class: 'tool-text copy-status' },
-                  copy.keys.size ? `${copy.keys.size} ${copy.keys.size === 1 ? 'felt' : 'felter'} valgt: ${[...copy.keys.keys()].map(k => fieldDef(k).label).join(', ')}` : 'Klik på de felter, der skal kopieres',
-                  ' ',
-                  helpBtn('Kopiér felter', [
-                      'De valgte felter har en blå kant. Markér de registreringer, felterne skal ind i, og tryk på værktøjet igen for at indsætte.',
-                      'Klikker du på en gruppe i registreringsvinduet, indsættes felterne i alle gruppens registreringer.',
-                  ]),
-                  ' ',
-                  h('button', { type: 'button', class: 'link-btn', onclick: clearCopy }, 'Annuller'),
+                  'div',
+                  { class: 'copy-steps', role: 'note', 'aria-label': 'Sådan kopierer du felter' },
+                  h('div', { class: 'copy-step' }, h('div', { class: 'copy-step-icon', html: icons.copyStepFields }), h('div', { class: 'copy-step-text' }, 'Markér felter', h('br'), 'Kopiér med Ctrl+C')),
+                  h('div', { class: 'copy-step-arrow', html: icons.arrowLong }),
+                  h('div', { class: 'copy-step' }, h('div', { class: 'copy-step-icon', html: icons.copyStepRegs }), h('div', { class: 'copy-step-text' }, 'Markér registreringer', h('br'), 'Indsæt med Ctrl+V')),
               )
             : null;
-        return h('div', { class: 'tool-panel tool-panel-grid' }, grid, status);
+        const status =
+            copy.mode && copy.clip?.size
+                ? h('p', { class: 'tool-text copy-status' }, `Kopieret: ${[...copy.clip.keys()].map(k => fieldDef(k).label).join(', ')}`)
+                : null;
+        const panel = h('div', { class: 'tool-panel tool-panel-grid' }, grid, steps, status);
+        stepsObserver?.disconnect();
+        stepsObserver = null;
+        if (steps) {
+            stepsObserver = new ResizeObserver(() => placeCopySteps(panel));
+            stepsObserver.observe(panel);
+        }
+        return panel;
+    }
+    // Vejledningen står midt under "Kopiér felter"-knappen; pilen bliver længere eller
+    // kortere, så det passer bedst. Er menuen for smal, står trinene lodret.
+    function placeCopySteps(panel) {
+        const steps = panel.querySelector('.copy-steps');
+        const tile = panel.querySelector('.copy-btn');
+        if (!steps || !tile || !panel.isConnected) return;
+        steps.style.width = '';
+        steps.style.marginLeft = '';
+        if (getComputedStyle(steps).flexDirection === 'column') return;
+        const base = steps.getBoundingClientRect(); // fuld bredde, ingen forskydning
+        if (!base.width) return;
+        const t = tile.getBoundingClientRect();
+        const cx = t.left + t.width / 2 - base.left;
+        const MIN = 420; // pilen er mindst ca. 96 px (som i image 16), når der er plads
+        const MAX = 620;
+        let width = Math.min(MAX, 2 * Math.min(cx, base.width - cx));
+        if (width < MIN) width = Math.min(MIN, base.width);
+        const left = Math.max(0, Math.min(cx - width / 2, base.width - width));
+        steps.style.width = `${Math.floor(width)}px`;
+        steps.style.marginLeft = `${Math.round(left)}px`;
     }
 
     // Feltet brugeren står i (i det aktive skema), fremhæves med fed i navigationen.
@@ -3030,6 +3219,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
         saveRegistration(structuredClone(reg));
         savedSig = regSig(reg);
         savedJobSigs = new Map(reg.jobs.map(j => [j.id, jobSig(j)]));
+        savedFields = snapFields(reg.jobs);
         computeDirty();
         for (const v of views) for (const key of ['opdateringsdato', 'opdateretAf']) refreshField(v, key);
         toast('Registreringen er gemt');
@@ -3049,11 +3239,22 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
             groupSelected();
             return;
         }
-        // Ctrl+V uden for et tekstfelt: indsæt de felter, der er valgt med Ctrl+klik
-        if (k === 'v' && copy.keys.size && !e.target.closest?.('input, textarea, [contenteditable="true"]') && !document.querySelector('.modal-overlay')) {
-            e.preventDefault();
-            pasteCopied();
-            return;
+        // Kopiér felter: Ctrl+C kopierer de markerede felter, Ctrl+V indsætter dem i de
+        // markerede registreringer (tekstfelter uden for skemaet, fx søgning og noter, virker som normalt)
+        // Uden værktøjet (felter markeret med Ctrl+klik) virker Ctrl+V kun uden for tekstfelter.
+        const inText = e.target.closest?.('input, textarea, [contenteditable="true"]');
+        const ownText = inText && !e.target.closest('.skema-pane .field');
+        if (!ownText && !document.querySelector('.modal-overlay')) {
+            if (k === 'c' && (copy.mode || copy.keys.size)) {
+                e.preventDefault();
+                copyMarked();
+                return;
+            }
+            if (k === 'v' && (copy.mode || (copy.clip && !inText))) {
+                e.preventDefault();
+                pasteCopied();
+                return;
+            }
         }
         // Ctrl+Z / Ctrl+Y fortryder og gentager ændringer i skemaets felter.
         // (I noter, søgefeltet og når et job omdøbes bruges browserens egen fortryd.)
@@ -3067,23 +3268,28 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
     document.addEventListener('keydown', onKey);
     cleanups.push(() => document.removeEventListener('keydown', onKey));
 
-    // Ctrl holdt nede: felterne kan vælges til kopiering (markøren viser det). Esc annullerer.
-    const onCtrl = e => {
+    // Kopiér felter: Esc stopper. Klik væk fra felterne fjerner markeringen af felterne
+    // (det kopierede huskes stadig, så det kan indsættes med Ctrl+V).
+    const onCopyEsc = e => {
         if (e.key === 'Control' || e.key === 'Meta') document.body.classList.toggle('ctrl-held', e.type === 'keydown');
-        if (e.type === 'keydown' && e.key === 'Escape' && (copy.mode || copy.keys.size) && !document.querySelector('.modal-overlay, .viewer-overlay, .field-menu, .row-menu')) {
-            if (e.target.closest?.('.cat, .combo')) return;
-            clearCopy();
-        }
+        if (e.type === 'keydown' && e.key === 'Escape' && (copy.mode || copy.keys.size || copy.clip) && !document.querySelector('.modal-overlay, .viewer-overlay, .field-menu, .row-menu')) clearCopy();
+    };
+    const onCopyOutside = e => {
+        if (!copy.keys.size) return;
+        if (e.target.closest?.('.skema-pane .field, .tool-panel-grid, .modal-overlay, .field-menu, .toast')) return;
+        unmarkCopyFields();
     };
     const onBlurWin = () => document.body.classList.remove('ctrl-held');
-    document.addEventListener('keydown', onCtrl);
-    document.addEventListener('keyup', onCtrl);
+    document.addEventListener('keydown', onCopyEsc);
+    document.addEventListener('keyup', onCopyEsc);
     window.addEventListener('blur', onBlurWin);
+    document.addEventListener('pointerdown', onCopyOutside, true);
     cleanups.push(() => {
-        document.removeEventListener('keydown', onCtrl);
-        document.removeEventListener('keyup', onCtrl);
+        document.removeEventListener('keydown', onCopyEsc);
+        document.removeEventListener('keyup', onCopyEsc);
         window.removeEventListener('blur', onBlurWin);
-        document.body.classList.remove('ctrl-held', 'copy-mode', 'moving-win', 'resizing-win');
+        document.removeEventListener('pointerdown', onCopyOutside, true);
+        document.body.classList.remove('copy-mode', 'ctrl-held', 'moving-win', 'resizing-win');
     });
 
     // ------------------------------------------------------------ Vindue-baseret gui
@@ -3098,7 +3304,7 @@ export function renderSkemaPage(root, { regKey, jobId, user, navigate }) {
 
     function updateWinBtn() {
         const small = isStacked();
-        const label = ui.windowed ? 'Lås vindue baseret gui' : 'Åben vindue baseret gui';
+        const label = ui.windowed ? 'Lås vindue baseret view' : 'Åben vindue baseret view';
         winBtn.classList.toggle('on', ui.windowed);
         // "Et vindue" (låst) eller "flere vinduer" (stablede vinduer)
         winBtn.querySelector('.icon').innerHTML = ui.windowed ? icons.windows : icons.window;

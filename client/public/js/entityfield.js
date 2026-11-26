@@ -16,7 +16,7 @@
 
 import { h } from './util.js';
 import { categoryDrop } from './catdrop.js';
-import { entitiesOfType, findByName, findByAlias } from './entities.js';
+import { entitiesOfType, findByName, findByAlias, lastCreatedEntity } from './entities.js';
 
 let uid = 0;
 const fold = s => String(s ?? '').trim().toLocaleLowerCase('da');
@@ -70,13 +70,21 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
     let browsing = false;
     function compute() {
         const q = browsing ? '' : fold(input.value);
-        const used = new Set(priority().map(fold));
+        // De brugte entiteter i rækkefølge: den senest tilføjede først
+        const rank = new Map(priority().map((n, i) => [fold(n), i]));
+        const used = { has: n => rank.has(n) };
+        // Rækkefølge: 1) den entitet brugeren lige har oprettet, 2) entiteter brugt i
+        // registreringen (senest tilføjet først), 3) alle andre
+        const made = lastCreatedEntity();
+        const isNew = e => !!made && e.type === made.type && fold(e.name) === fold(made.name);
+        const byUse = (a, b) =>
+            isNew(b.e) - isNew(a.e) || (a.used && b.used ? rank.get(fold(a.e.name)) - rank.get(fold(b.e.name)) : b.used - a.used);
         const all = entitiesOfType(types);
         if (!q) {
-            // Alle mulige entiteter: de brugte først, ellers alfabetisk
+            // Alle mulige entiteter: de brugte først (nyeste først), ellers alfabetisk
             return all
                 .map(e => ({ e, used: used.has(fold(e.name)) }))
-                .sort((a, b) => b.used - a.used || a.e.name.localeCompare(b.e.name, 'da'));
+                .sort((a, b) => byUse(a, b) || a.e.name.localeCompare(b.e.name, 'da'));
         }
         const out = [];
         for (const e of all) {
@@ -96,9 +104,9 @@ export function entityInput(hidden, { types, id, label = '', placeholder = '', p
             }
             if (score < 0) continue;
             const isUsed = used.has(n);
-            out.push({ e, used: isUsed, alias: viaAlias, score: score + (isUsed ? 1000 : 0) });
+            out.push({ e, used: isUsed, alias: viaAlias, score });
         }
-        return out.sort((a, b) => b.score - a.score || a.e.name.localeCompare(b.e.name, 'da')).slice(0, 5);
+        return out.sort((a, b) => byUse(a, b) || b.score - a.score || a.e.name.localeCompare(b.e.name, 'da')).slice(0, 5);
     }
 
     function render() {

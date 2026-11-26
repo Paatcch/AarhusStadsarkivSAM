@@ -98,23 +98,16 @@ export function renderSettingsPage(root, { user }) {
         return !dirty || window.confirm('Skabelonen har ændringer, som ikke er gemt. Vil du kassere dem?');
     }
 
-    function move(arr, i, d) {
-        const j = i + d;
+    // Tastatur (i stedet for knapper): Alt+pil op/ned flytter feltet eller afsnittet
+    function keyMove(e, arr, i, focusSel) {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || work.builtin) return;
+        e.preventDefault();
+        const j = i + (e.key === 'ArrowUp' ? -1 : 1);
         if (j < 0 || j >= arr.length) return;
         [arr[i], arr[j]] = [arr[j], arr[i]];
         setDirty(true);
         renderEditor();
-        // Behold fokus på den flyttede knap
-        requestAnimationFrame(() => editor.querySelector(`[data-focus="${d < 0 ? 'up' : 'down'}-${arr[j].key || arr[j].id}"]`)?.focus());
-    }
-
-    function arrowBtns(arr, i, label, key) {
-        return h(
-            'span',
-            { class: 'tpl-arrows' },
-            h('button', { type: 'button', class: 'tpl-arrow', 'data-focus': `up-${key}`, title: `Flyt ${label} op`, 'aria-label': `Flyt ${label} op`, html: icons.chevronUp, disabled: i === 0 || work.builtin, onclick: () => move(arr, i, -1) }),
-            h('button', { type: 'button', class: 'tpl-arrow', 'data-focus': `down-${key}`, title: `Flyt ${label} ned`, 'aria-label': `Flyt ${label} ned`, html: icons.chevronDown, disabled: i === arr.length - 1 || work.builtin, onclick: () => move(arr, i, 1) }),
-        );
+        requestAnimationFrame(() => editor.querySelector(focusSel(arr[j]))?.focus());
     }
 
     function renderEditor() {
@@ -131,13 +124,30 @@ export function renderSettingsPage(root, { user }) {
                 setDirty(true);
             },
         });
+        // Felter og afsnit (titlerne i navigationen) flyttes kun ved at trække i dem.
+        // Den eneste knap på et felt er skjul/vis.
         const sections = work.sections.map((sec, si) =>
             h(
                 'div',
-                { class: 'tpl-section' },
+                { class: 'tpl-section', 'data-sec': String(si) },
                 h(
                     'div',
-                    { class: 'tpl-section-head' },
+                    {
+                        class: 'tpl-section-head',
+                        onpointerdown: e => !e.target.closest('input, button') && startSectionDrag(e, si),
+                    },
+                    ro
+                        ? null
+                        : h('span', {
+                              class: 'tpl-grip tpl-section-grip',
+                              tabindex: '0',
+                              'data-sec-id': sec.id,
+                              role: 'button',
+                              title: `Træk for at flytte afsnittet ${sec.title} (eller Alt+pil op/ned)`,
+                              'aria-label': `Flyt afsnittet ${sec.title} – Alt+pil op/ned`,
+                              html: icons.grip,
+                              onkeydown: e => keyMove(e, work.sections, si, x => `.tpl-section-grip[data-sec-id="${x.id}"]`),
+                          }),
                     h('input', {
                         type: 'text',
                         class: 'settings-input tpl-section-title',
@@ -147,11 +157,8 @@ export function renderSettingsPage(root, { user }) {
                         oninput: e => {
                             sec.title = e.target.value;
                             setDirty(true);
-                            // Navnet står også i "Afsnit"-listerne ud for felterne
-                            editor.querySelectorAll('.tpl-move').forEach(s => s.options[si] && (s.options[si].textContent = sec.title || 'Afsnit'));
                         },
                     }),
-                    arrowBtns(work.sections, si, `afsnittet ${sec.title}`, sec.id),
                     // Antallet af afsnit (= titler i navigationen) kan ændres
                     ro || work.sections.length < 2
                         ? null
@@ -164,47 +171,44 @@ export function renderSettingsPage(root, { user }) {
                               onclick: () => removeSection(si),
                           }),
                 ),
-                sec.fields.length ? null : h('p', { class: 'settings-help tpl-empty' }, 'Afsnittet har ingen felter endnu. Flyt felter hertil med “Afsnit” ud for et felt.'),
+                sec.fields.length ? null : h('p', { class: 'settings-help tpl-empty' }, 'Afsnittet har ingen felter endnu. Træk felter hertil.'),
                 h(
                     'ul',
-                    { class: 'tpl-fields' },
+                    { class: 'tpl-fields', 'data-sec': String(si) },
                     sec.fields.map((f, fi) => {
                         const def = fieldDef(f.key);
-                        const id = `tpl-hide-${f.key}`;
                         return h(
                             'li',
-                            { class: 'tpl-field' + (f.hidden ? ' is-hidden' : '') },
+                            {
+                                class: 'tpl-field' + (f.hidden ? ' is-hidden' : '') + (ro ? '' : ' draggable'),
+                                'data-sec': String(si),
+                                'data-index': String(fi),
+                                'data-key': f.key,
+                                tabindex: ro ? null : '0',
+                                title: ro ? null : `Træk for at flytte ${def.label} (eller Alt+pil op/ned)`,
+                                onpointerdown: e => !e.target.closest('button') && startFieldDrag(e, si, fi),
+                                onkeydown: e => e.target.matches('.tpl-field') && keyMove(e, sec.fields, fi, x => `.tpl-field[data-key="${x.key}"]`),
+                            },
+                            ro ? null : h('span', { class: 'tpl-grip', 'aria-hidden': 'true', html: icons.grip }),
                             h('span', { class: 'tpl-field-label' }, def.label, def.required ? h('span', { class: 'tpl-req', title: 'Obligatorisk felt' }, ' *') : null),
-                            work.sections.length > 1
-                                ? h(
-                                      'select',
-                                      {
-                                          class: 'tpl-move',
-                                          disabled: ro,
-                                          title: 'Flyt feltet til et andet afsnit',
-                                          'aria-label': `Afsnit for ${def.label}`,
-                                          onchange: e => moveToSection(si, fi, Number(e.target.value)),
-                                      },
-                                      work.sections.map((s, i) => h('option', { value: String(i), selected: i === si ? 'selected' : null }, s.title || 'Afsnit')),
-                                  )
-                                : null,
                             h(
-                                'label',
-                                { class: 'tpl-hide', for: id, title: def.required ? 'Obligatoriske felter kan ikke skjules' : '' },
-                                h('input', {
-                                    type: 'checkbox',
-                                    id,
-                                    checked: f.hidden,
+                                'button',
+                                {
+                                    type: 'button',
+                                    class: 'tpl-hide' + (f.hidden ? ' on' : ''),
                                     disabled: ro || def.required,
-                                    onchange: e => {
-                                        f.hidden = e.target.checked;
+                                    'aria-pressed': String(!!f.hidden),
+                                    title: def.required ? 'Obligatoriske felter kan ikke skjules' : f.hidden ? `Vis ${def.label} igen` : `Skjul ${def.label}`,
+                                    onclick: e => {
+                                        f.hidden = !f.hidden;
                                         setDirty(true);
-                                        e.target.closest('.tpl-field').classList.toggle('is-hidden', f.hidden);
+                                        renderEditor();
+                                        requestAnimationFrame(() => editor.querySelector(`.tpl-field[data-key="${f.key}"] .tpl-hide`)?.focus());
                                     },
-                                }),
-                                ' Skjul',
+                                },
+                                h('span', { class: 'icon', html: f.hidden ? icons.eyeOff : icons.eye }),
+                                f.hidden ? 'Vis' : 'Skjul',
                             ),
-                            arrowBtns(sec.fields, fi, def.label, f.key),
                         );
                     }),
                 ),
@@ -231,15 +235,35 @@ export function renderSettingsPage(root, { user }) {
                       },
                       '+ Nyt afsnit',
                   ),
+            // Rækkefølge: Slet skabelon, Brug skabelon, Gem skabelon. Kun Gem er blå
+            // (lyseblå når der ikke er noget at gemme) – de andre er hvide.
             h(
                 'div',
                 { class: 'tpl-actions' },
-                ro ? null : h('button', { type: 'button', class: 'btn btn-primary tpl-save', disabled: !dirty, onclick: saveWork }, 'Gem skabelon'),
                 h(
                     'button',
                     {
                         type: 'button',
-                        class: 'btn btn-secondary tpl-use',
+                        class: 'btn btn-white tpl-delete',
+                        disabled: ro,
+                        title: ro ? 'Standardskabelonen kan ikke slettes' : null,
+                        onclick: () => {
+                            if (!window.confirm(`Vil du slette skabelonen “${work.name}”?`)) return;
+                            state.templates = state.templates.filter(t => t.id !== work.id);
+                            if (state.active === work.id) state.active = STANDARD_ID;
+                            saveTemplates(user.id, state);
+                            dirty = false;
+                            select(state.active);
+                            toast('Skabelonen er slettet');
+                        },
+                    },
+                    'Slet skabelon',
+                ),
+                h(
+                    'button',
+                    {
+                        type: 'button',
+                        class: 'btn btn-white tpl-use',
                         disabled: isActive,
                         onclick: () => {
                             if (dirty && !ro) saveWork();
@@ -250,38 +274,115 @@ export function renderSettingsPage(root, { user }) {
                             toast(`Skabelonen “${work.name}” bruges nu i registreringsskemaet`);
                         },
                     },
-                    isActive ? 'Bruges nu' : 'Brug denne skabelon',
+                    isActive ? 'Bruges nu' : 'Brug skabelon',
                 ),
-                ro
-                    ? null
-                    : h(
-                          'button',
-                          {
-                              type: 'button',
-                              class: 'btn btn-ghost tpl-delete',
-                              onclick: () => {
-                                  if (!window.confirm(`Vil du slette skabelonen “${work.name}”?`)) return;
-                                  state.templates = state.templates.filter(t => t.id !== work.id);
-                                  if (state.active === work.id) state.active = STANDARD_ID;
-                                  saveTemplates(user.id, state);
-                                  dirty = false;
-                                  select(state.active);
-                                  toast('Skabelonen er slettet');
-                              },
-                          },
-                          'Slet skabelon',
-                      ),
+                h('button', { type: 'button', class: 'btn btn-primary tpl-save', disabled: ro || !dirty, title: ro ? 'Standardskabelonen kan ikke ændres' : null, onclick: saveWork }, 'Gem skabelon'),
             ),
         );
     }
 
-    function moveToSection(from, fieldIndex, to) {
-        if (from === to || !work.sections[to]) return;
-        const [f] = work.sections[from].fields.splice(fieldIndex, 1);
-        work.sections[to].fields.push(f);
-        setDirty(true);
-        renderEditor();
-        toast(`${fieldDef(f.key).label} er flyttet til ${work.sections[to].title}`);
+    // Auto-rul mens der trækkes: tæt på toppen eller bunden af det synlige område ruller
+    // siden (den del af siden der kan rulle – ikke nødvendigvis vinduet). Jo tættere på
+    // kanten, jo hurtigere. Bagefter opdateres hvor elementet lander.
+    function scrollParent(el) {
+        for (let x = el?.parentElement; x; x = x.parentElement) {
+            const oy = getComputedStyle(x).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && x.scrollHeight > x.clientHeight) return x;
+        }
+        return document.scrollingElement;
+    }
+    function autoScroll(getEvent, after) {
+        const scroller = scrollParent(editor);
+        const EDGE = 70;
+        return setInterval(() => {
+            const ev = getEvent();
+            if (!ev) return;
+            const r = scroller === document.scrollingElement ? { top: 0, bottom: innerHeight } : scroller.getBoundingClientRect();
+            const top = Math.max(r.top, 0);
+            const bottom = Math.min(r.bottom, innerHeight);
+            let dy = 0;
+            if (ev.clientY < top + EDGE) dy = -Math.ceil((top + EDGE - ev.clientY) / 4);
+            else if (ev.clientY > bottom - EDGE) dy = Math.ceil((ev.clientY - bottom + EDGE) / 4);
+            if (!dy) return;
+            const before = scroller.scrollTop;
+            scroller.scrollTop += Math.max(-24, Math.min(24, dy));
+            if (scroller.scrollTop !== before) after();
+        }, 16);
+    }
+
+    // Felterne flyttes ved at trække i dem (håndtaget til venstre) – også over i et andet afsnit
+    function startFieldDrag(e, si, fi) {
+        if (e.button !== 0 || work.builtin) return;
+        e.preventDefault();
+        const row = e.target.closest('.tpl-field');
+        const sx = e.clientX;
+        const sy = e.clientY;
+        let ghost = null;
+        let drop = null;
+        const marker = h('li', { class: 'tpl-drop-line', 'aria-hidden': 'true' });
+        // Siden ruller af sig selv, når feltet trækkes ud mod toppen eller bunden af skærmen
+        let lastEv = e;
+        const auto = autoScroll(() => ghost && lastEv, () => onMove(lastEv));
+        const onMove = ev => {
+            lastEv = ev;
+            if (!ghost) {
+                if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+                ghost = h('div', { class: 'tpl-ghost' }, row.querySelector('.tpl-field-label').textContent);
+                document.body.append(ghost);
+                document.body.classList.add('dragging-job');
+                row.classList.add('dragging');
+            }
+            ghost.style.left = `${ev.clientX + 12}px`;
+            ghost.style.top = `${ev.clientY + 8}px`;
+            const el = document.elementFromPoint(ev.clientX, ev.clientY);
+            const over = el?.closest('.tpl-field');
+            const list = el?.closest('.tpl-fields') || el?.closest('.tpl-section')?.querySelector('.tpl-fields');
+            drop = null;
+            if (over && over.dataset.sec != null) {
+                const r = over.getBoundingClientRect();
+                const after = ev.clientY > r.top + r.height / 2;
+                drop = { sec: Number(over.dataset.sec), index: Number(over.dataset.index) + (after ? 1 : 0) };
+                over.parentNode.insertBefore(marker, after ? over.nextSibling : over);
+            } else if (list) {
+                drop = { sec: Number(list.dataset.sec), index: work.sections[Number(list.dataset.sec)].fields.length };
+                list.append(marker);
+            } else {
+                // Under det sidste afsnit -> sidst; over det første -> først
+                const lists = [...editor.querySelectorAll('.tpl-fields')];
+                const firstList = lists[0];
+                const lastList = lists[lists.length - 1];
+                if (lastList && ev.clientY > lastList.getBoundingClientRect().bottom) {
+                    const sec = Number(lastList.dataset.sec);
+                    drop = { sec, index: work.sections[sec].fields.length };
+                    lastList.append(marker);
+                } else if (firstList && ev.clientY < firstList.getBoundingClientRect().top) {
+                    drop = { sec: Number(firstList.dataset.sec), index: 0 };
+                    firstList.prepend(marker);
+                } else marker.remove();
+            }
+        };
+        const onUp = () => {
+            clearInterval(auto);
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onUp);
+            ghost?.remove();
+            marker.remove();
+            document.body.classList.remove('dragging-job');
+            row.classList.remove('dragging');
+            if (!ghost || !drop) return;
+            let { sec, index } = drop;
+            if (sec === si && index > fi) index--;
+            if (sec === si && index === fi) return;
+            const [f] = work.sections[si].fields.splice(fi, 1);
+            work.sections[sec].fields.splice(index, 0, f);
+            setDirty(true);
+            renderEditor();
+            if (sec !== si) toast(`${fieldDef(f.key).label} er flyttet til ${work.sections[sec].title}`);
+        };
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
     }
 
     // Et afsnit fjernes; dets felter flyttes til afsnittet før (eller efter)
@@ -293,6 +394,65 @@ export function renderSettingsPage(root, { user }) {
         setDirty(true);
         renderEditor();
         toast(sec.fields.length ? `Afsnittet ${sec.title} er fjernet – felterne er flyttet til ${target.title}` : `Afsnittet ${sec.title} er fjernet`);
+    }
+
+    // Afsnittene (navigationens titler) flyttes ved at trække i deres overskrift
+    function startSectionDrag(e, si) {
+        if (e.button !== 0 || work.builtin) return;
+        e.preventDefault();
+        const box = e.target.closest('.tpl-section');
+        const sx = e.clientX;
+        const sy = e.clientY;
+        let ghost = null;
+        let drop = null;
+        const marker = h('div', { class: 'tpl-drop-line tpl-section-drop', 'aria-hidden': 'true' });
+        let lastEv = e;
+        const auto = autoScroll(() => ghost && lastEv, () => onMove(lastEv));
+        const onMove = ev => {
+            lastEv = ev;
+            if (!ghost) {
+                if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+                ghost = h('div', { class: 'tpl-ghost' }, work.sections[si].title || 'Afsnit');
+                document.body.append(ghost);
+                document.body.classList.add('dragging-job');
+                box.classList.add('dragging');
+            }
+            ghost.style.left = `${ev.clientX + 12}px`;
+            ghost.style.top = `${ev.clientY + 8}px`;
+            const all = [...editor.querySelectorAll('.tpl-section')];
+            let index = all.length;
+            for (const [i, el] of all.entries()) {
+                const r = el.getBoundingClientRect();
+                if (ev.clientY < r.top + r.height / 2) {
+                    index = i;
+                    break;
+                }
+            }
+            drop = index;
+            const list = editor.querySelector('.tpl-sections');
+            list.insertBefore(marker, all[index] || null);
+        };
+        const onUp = () => {
+            clearInterval(auto);
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onUp);
+            ghost?.remove();
+            marker.remove();
+            document.body.classList.remove('dragging-job');
+            box.classList.remove('dragging');
+            if (!ghost || drop == null) return;
+            let to = drop;
+            if (to > si) to--;
+            if (to === si) return;
+            const [sec] = work.sections.splice(si, 1);
+            work.sections.splice(to, 0, sec);
+            setDirty(true);
+            renderEditor();
+        };
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
     }
 
     function saveWork() {

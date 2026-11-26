@@ -2762,3 +2762,160 @@ body.resize-ne, body.resize-ne *, body.resize-sw, body.resize-sw * { cursor: nes
 .image-win .viewer-stage.zoomed { place-items: start; }
 .image-win .viewer-stage.zoomed .viewer-img { max-width: none; max-height: none; }
 .workspace.windowed:not(.multi) .float-image .float-close { display: grid; }
+
+/* ---------------------------------------------------------------- Runde 16 */
+/* Skriftstørrelser (SPEC.md): overskrifterne 20, registreringernes navne 18 – uanset vinduesstørrelse */
+.jobs-panel .panel-head { font-size: 20px; }
+.job-list .job-row { font-size: 18px; }
+.tool-tabs .tool-tab[data-tool] { font-size: 20px; }
+
+/* Clips (og kopi-kanten) gemmer sig under den faste header (z-index 4), når der rulles */
+.field-clips { z-index: 3; }
+.field.copy-pick .field-box::after { z-index: 3; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Ugemte ændringer: lille rød prik ud for feltets overskrift (image 15) */
+.field label .unsaved-dot { display: none; }
+.field.unsaved label .unsaved-dot {
+    display: inline-block;
+    position: relative;
+    top: -1px;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--red);
+    vertical-align: middle;
+}
+
+/* Fortryd/gentag: feltet eller rækken blinker kort rødt */
+@keyframes undo-flash {
+    0%, 55% { box-shadow: 0 0 0 3px var(--red); }
+    100% { box-shadow: 0 0 0 3px transparent; }
+}
+@keyframes undo-flash-row {
+    0%, 55% { box-shadow: inset 0 0 0 2px var(--red); background: color-mix(in srgb, var(--red) 12%, var(--white)); }
+    100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+.field.undo-flash .field-box { border-radius: 18px; animation: undo-flash 1s ease-out; }
+.job-row.undo-flash, .group-row.undo-flash { animation: undo-flash-row 1s ease-out; }
+
+/* Kopiér felter: man kan hverken skrive i felterne eller åbne dropdowns – klik markerer feltet */
+body.copy-mode .skema-pane .field .field-box > :not(.field-dots):not(.field-clips) { pointer-events: none; }
+body.copy-mode .skema-pane .field .combo-list,
+body.copy-mode .skema-pane .field .cat-menu { display: none !important; }
+body.copy-mode .skema-pane .field .field-box { cursor: copy; }
+body.copy-mode .skema-pane .field.auto .field-box { cursor: not-allowed; }
+
+/* Vejledningen under værktøjerne (image 16) – lodret når menuen er smal */
+.copy-steps { display: flex; align-items: flex-start; justify-content: center; gap: 12px; margin: 26px 0 4px; width: 100%; }
+.copy-step { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 150px; text-align: center; }
+.copy-step-icon {
+    width: 78px;
+    height: 78px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 14px;
+    background: var(--white);
+    color: var(--black);
+    display: grid;
+    place-items: center;
+}
+.copy-step-icon svg { width: 58px; height: 44px; }
+.copy-step-text { color: var(--dark-gray); font-size: 14px; line-height: 1.35; }
+.copy-step-arrow { flex: none; width: 96px; height: 16px; margin-top: 31px; color: var(--mid-gray); }
+.copy-step-arrow svg { display: block; width: 100%; height: 100%; }
+@container (max-width: 380px) {
+    .copy-steps { flex-direction: column; align-items: center; gap: 0; }
+    .copy-step-arrow { width: 48px; margin: 22px 0; transform: rotate(90deg); }
+}
+
+/* Indstillinger › skabeloner: felterne trækkes; knapperne Slet, Brug, Gem (kun Gem er blå) */
+.tpl-grip {
+    flex: none;
+    width: 22px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    color: var(--mid-gray);
+    cursor: grab;
+    touch-action: none;
+}
+.tpl-grip svg { width: 18px; height: 18px; }
+.tpl-grip:hover { color: var(--dark-blue); }
+.tpl-field.dragging { opacity: 0.4; }
+.tpl-drop-line { list-style: none; height: 0; margin: -1px 0; border-top: 2px solid var(--dark-blue); }
+.tpl-ghost {
+    position: fixed;
+    z-index: 10000;
+    pointer-events: none;
+    padding: 6px 12px;
+    border: 1px solid var(--dark-blue);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--dark-blue);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--black) 20%, transparent);
+}
+.tpl-actions .btn-primary:disabled { opacity: 1; background: var(--light-blue); color: var(--white); }
+/* Et aktivt værktøj (fx Kopiér felter › Annuller) forbliver blåt, også når musen er over det */
+.tool-tile-btn.on:hover:not(:disabled) { background: color-mix(in srgb, var(--dark-blue) 85%, var(--black)); border-color: var(--dark-blue); color: var(--white); }
+
+/* Skabeloner: felter og afsnit flyttes kun ved at trække; den eneste knap på et felt er skjul/vis */
+.tpl-field.draggable { cursor: grab; }
+.tpl-field.draggable:focus-visible, .tpl-section-grip:focus-visible { outline: 2px solid var(--dark-blue); outline-offset: -2px; }
+.tpl-section-head { cursor: grab; }
+.tpl-section-head input, .tpl-section-head button { cursor: auto; }
+.tpl-section-head button { cursor: pointer; }
+.tpl-section.dragging { opacity: 0.4; }
+.tpl-section-drop { margin: 4px 0; }
+.tpl-field .tpl-hide {
+    margin-left: auto;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--mid-gray);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--dark-gray);
+    font-size: 14px;
+    cursor: pointer;
+}
+.tpl-field .tpl-hide .icon { font-size: 16px; display: inline-grid; }
+.tpl-field .tpl-hide:hover:not(:disabled) { background: var(--light-blue); border-color: var(--dark-blue); color: var(--dark-blue); }
+.tpl-field .tpl-hide.on { color: var(--black); }
+.tpl-field .tpl-hide:disabled { color: var(--mid-gray); cursor: default; }
+
+/* Runde 18: vejledningen står under kopiér-knappen, og pilen strækker sig efter pladsen */
+.copy-steps { justify-content: flex-start; max-width: 100%; }
+.copy-step { flex: none; }
+.copy-step-arrow { flex: 1 1 40px; width: auto; min-width: 40px; }
+@container (max-width: 380px) {
+    .copy-steps { justify-content: center; }
+    .copy-step-arrow { flex: none; width: 48px; min-width: 0; }
+}
+/* Fortryd/gentag: kun et kort rødt omrids – ingen anden farve */
+@keyframes undo-flash-row {
+    0%, 55% { box-shadow: inset 0 0 0 2px var(--red); }
+    100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+
+/* Runde 19: fortryd/gentag i registreringsvinduet – rækken bliver kort rød (felterne får kun omrids) */
+/* Svag rød (ikke fuld rød), teksten beholder sin farve */
+@keyframes undo-flash-row-red {
+    0%, 55% { background: color-mix(in srgb, var(--red) 22%, var(--white)); }
+    100% { background: transparent; }
+}
+.job-row.undo-flash, .group-row.undo-flash { animation: undo-flash-row-red 1s ease-out; }
+/* Hele registreringsvinduet får kort en rød kant ved fortryd/gentag af en ændring i det */
+@keyframes undo-flash-panel {
+    0%, 55% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--red) 55%, var(--white)); }
+    100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+.jobs-panel.undo-flash-panel { position: relative; }
+.jobs-panel.undo-flash-panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    animation: undo-flash-panel 1s ease-out forwards;
+}
